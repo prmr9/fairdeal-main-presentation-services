@@ -1,0 +1,51 @@
+node_modules/
+.env
+.env.*
+!.env.example
+server/data/
+server/dist/
+admin/dist/
+mobile/.expo/
+mobile/dist/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+*.keystore
+*.jks
+*.key
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.tsbuildinfo
+*.apk
+*.aab
+.DS_Store
+dist/
+backups/
+mobile/android/local.properties
+
+# CI artifacts and Terraform local configuration/state
+ci-output/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+infra/delivery/backend.hcl
+*.tfplan
+crash.log
+
+# Python CI tooling
+__pycache__/
+*.pyc
+
+# DevAgent per-run session and suite-cache artifacts (never committed; they
+# otherwise crowd out the real diff in review)
+.devagent-session
+.devagent-suite-cache.json

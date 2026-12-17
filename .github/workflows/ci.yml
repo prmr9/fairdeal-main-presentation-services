@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  node-frontends:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Typecheck (admin + customer app)
+        run: npm run typecheck
+      - name: Build admin
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Dependency audit (critical)
+        run: npm audit --audit-level=critical
+  gates:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [node-frontends]
+    steps:
+      - run: '[ "${{ needs.node-frontends.result }}" = "success" ]'

@@ -1,0 +1,1691 @@
+/* ===========================================================================
+   Console design tokens (KIRA-27)
+
+   ONE vocabulary for the whole admin console. Every later story in this epic
+   spends its diff on behaviour, not on colour picking, so the rule is:
+
+     * name tokens by MEANING (--border, --muted), never by value (--grey-300);
+     * below this block, a raw hex is a bug - src/tokens.test.ts fails the build
+       for any hex outside :root that is not on its documented allowlist;
+     * the sidebar keeps its own dark scale under the --sb-* prefix; it is NOT
+       derived from the light palette.
+
+   This block is the single source of truth. There is no dark mode and no
+   [data-theme] override by design (out of scope for KIRA-27).
+   =========================================================================== */
+:root {
+  /* Brand ----------------------------------------------------------------- */
+  --brand: #285ba4;
+  --brand-strong: #234e8c;
+  /* Pale brand wash: the selected sub-nav fill and the focus ring colour. */
+  --brand-tint: #eaf1ff;
+
+  /* Text scale (three steps: ink -> ink-2 -> muted) ------------------------ */
+  --ink: #172539;
+  --ink-2: #465b74;
+  --muted: #7b8797;
+
+  /* Borders (structural vs hairline) -------------------------------------- */
+  --border: #e5eaf2;
+  --border-soft: #edf0f6;
+
+  /* Surfaces -------------------------------------------------------------- */
+  --bg: #f5f7fb;
+  --surface: #fff;
+  --surface-2: #f3f6fb;
+
+  /* Status pairs (bg + fg). Amber is the one new pair; the other four keep
+     their exact pre-KIRA-27 values. ---------------------------------------- */
+  --green-bg: #edf8f0;
+  --green-fg: #3e9560;
+  --blue-bg: #edf3fe;
+  --blue-fg: #527cb4;
+  --red-bg: #ffeded;
+  --red-fg: #b84c54;
+  --gray-bg: #f0f2f6;
+  --gray-fg: #8b96a5;
+  --amber-bg: #fdf2e3;
+  --amber-fg: #d98324;
+
+  /* Sidebar: a self-contained dark palette, named by role. ----------------- */
+  --sb-bg: #112841;
+  --sb-surface: #1c3651;
+  --sb-hover: #203c57;
+  --sb-border: #29405a;
+  --sb-avatar: #345570;
+  --sb-ink: #dce6f4;
+  --sb-nav: #a9bdd3;
+  --sb-brand-sub: #83a0bf;
+  --sb-workspace-sub: #8aa2bb;
+  --sb-foot-sub: #7e97b4;
+  --sb-foot-action: #9aafc5;
+
+  /* Radii: sm for controls, md for cards, pill for capsules. --------------- */
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-pill: 20px;
+
+  /* Spacing, 4px base. Declared for stories 2-6; the existing ad-hoc padding
+     (9/11/13/17/22/25px) is deliberately NOT retrofitted here, because most of
+     it is off the 4px grid and rewriting it would change layout. ----------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Type scale: the sizes this console actually uses, named. --------------- */
+  --text-3xs: 8px;
+  --text-2xs: 9px;
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text-base: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 17px;
+  --text-2xl: 21px;
+  --text-3xl: 29px;
+
+  /* Focus: the treatment inputs already had, promoted to a token so every
+     control can share it. -------------------------------------------------- */
+  --focus-border: #467ac5;
+  --focus-ring: 0 0 0 3px var(--brand-tint);
+
+  /* Motion: one duration + one easing curve. `ease` expands to cubic-bezier(
+     0.25, 0.1, 0.25, 1) - the exact curve every transition used pre-KIRA-27 -
+     so tokenising to it keeps hover/open behaviour byte-identical. The
+     reduced-motion block at the END of this file collapses both. ----------- */
+  --motion-duration: 150ms;
+  --motion-ease: ease;
+
+  /* Root defaults --------------------------------------------------------- */
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  font-size: var(--text-lg);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+/* Global keyboard focus ring (KIRA-27) -------------------------------------
+   Before this story only the bell, the range buttons, the settings sub-nav and
+   the account menu declared :focus-visible; nav buttons, the Store pulse
+   buttons, the table View/Edit text buttons, the Refresh button and every
+   .icon-button had no ring at all. This one low-specificity rule gives every
+   focusable element in the console a ring. It ADDS to the more specific rules
+   further down the file (they are all `.class:focus-visible`, specificity
+   0-2-0, so they keep winning) - nothing existing is removed or weakened. */
+:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+/* Form controls already have a focus treatment: the --focus-border border plus
+   the --focus-ring wash, applied by `input:focus` below. That IS their ring, so
+   they opt out of the outline rather than drawing two rings on top of it. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+/* The two full-viewport dismiss layers behind the notification panel and the
+   account menu are invisible click catchers that fill the screen; a ring drawn
+   around the whole viewport would read as a rendering bug. Their triggers (the
+   bell and the avatar) keep their own rings, and Escape still dismisses. */
+.overlay.notif-overlay:focus-visible,
+.account-menu__catcher:focus-visible {
+  outline: none;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
+  background: var(--surface);
+  color: #203046;
+  outline: none;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--focus-border);
+  box-shadow: var(--focus-ring);
+}
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 550;
+  font-size: var(--text-md);
+}
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+h1 {
+  font-size: var(--text-3xl);
+  letter-spacing: -1px;
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+h2 {
+  font-size: 23px;
+  letter-spacing: -0.5px;
+}
+h3 {
+  font-size: 15px;
+  margin-bottom: 0;
+}
+p {
+  line-height: 1.7;
+}
+small {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.muted {
+  color: var(--muted);
+}
+.eyebrow {
+  font-size: var(--text-xs);
+  letter-spacing: 1.7px;
+  color: var(--muted);
+  font-weight: 650;
+  display: block;
+  margin-bottom: 12px;
+}
+.primary {
+  background: var(--brand);
+  color: white;
+  padding: 12px 18px;
+}
+.secondary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+  padding: 11px 15px;
+}
+.text-button {
+  background: transparent;
+  color: var(--brand);
+  font-size: var(--text-base);
+  padding: 5px;
+}
+.danger {
+  background: #fff1f1;
+  color: #bd3e43;
+  padding: 12px 16px;
+}
+.icon-button {
+  background: var(--surface-2);
+  padding: 8px;
+  color: #657287;
+}
+.error,
+.notice {
+  padding: 13px 17px;
+  border-radius: var(--radius-sm);
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+.error {
+  color: #a93039;
+  background: #fff0f0;
+  border: 1px solid #ffd6da;
+}
+.notice {
+  background: #eaf7ef;
+  color: #2c7649;
+}
+.logo {
+  width: 76px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--brand);
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: -4px;
+}
+.logo span {
+  color: #38a269;
+}
+.logo.small {
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
+  border-radius: var(--radius-md);
+  letter-spacing: -2px;
+}
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+aside {
+  width: 237px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: var(--sb-bg);
+  color: var(--sb-ink);
+  padding: 30px 15px 0;
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 10px;
+  font-size: var(--text-xl);
+  font-weight: 650;
+}
+.brand small {
+  font-size: var(--text-3xs);
+  letter-spacing: 1.7px;
+  color: var(--sb-brand-sub);
+}
+.workspace {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 17px 11px;
+  margin: 28px 0 15px;
+  background: var(--sb-surface);
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
+}
+.workspace small {
+  font-size: var(--text-xs);
+  color: var(--sb-workspace-sub);
+}
+.store-icon {
+  font-size: 22px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #50b482;
+  display: inline-block;
+}
+.workspace .status-dot {
+  margin-left: auto;
+}
+nav {
+  overflow-y: auto;
+  flex: 1;
+  padding-bottom: 10px;
+}
+nav button {
+  width: 100%;
+  padding: 11px 13px;
+  margin: 2px 0;
+  border-radius: var(--radius-sm);
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--sb-nav);
+  font-size: var(--text-base);
+  font-weight: 450;
+  gap: 12px;
+}
+nav button:hover {
+  background: var(--sb-hover);
+}
+nav button.selected {
+  background: #2a5da1;
+  color: white;
+}
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 18px 6px;
+  border-top: 1px solid var(--sb-border);
+  font-size: var(--text-sm);
+}
+.sidebar-foot small {
+  color: var(--sb-foot-sub);
+  font-size: var(--text-2xs);
+}
+.sidebar-foot button {
+  background: transparent;
+  color: var(--sb-foot-action);
+  margin-left: auto;
+  padding: 5px;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--sb-avatar);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xs);
+}
+main {
+  margin-left: 237px;
+  flex: 1;
+  min-width: 0;
+}
+header {
+  height: 75px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 34px;
+  font-size: var(--text-sm);
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: var(--muted);
+  position: relative;
+}
+/* Compound selectors (e.g. .icon-button.notif-bell) so these modifiers beat the
+   base .icon-button/.badge/.panel/.overlay rules on specificity, regardless of
+   the base rules appearing later in this file. */
+.icon-button.notif-bell {
+  position: relative;
+  color: #5b6a7f;
+  transition:
+    background var(--motion-duration) var(--motion-ease),
+    color var(--motion-duration) var(--motion-ease),
+    box-shadow var(--motion-duration) var(--motion-ease);
+}
+.icon-button.notif-bell:hover {
+  background: #e7ecf4;
+  color: var(--brand);
+}
+.icon-button.notif-bell:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.icon-button.notif-bell.is-open,
+.icon-button.notif-bell:active {
+  background: #dce7f6;
+  color: var(--brand-strong);
+  box-shadow: inset 0 0 0 1px #b9cdea;
+  z-index: 31;
+}
+.badge.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #d5474f;
+  color: white;
+  font-size: var(--text-2xs);
+  line-height: 16px;
+  font-weight: 650;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.overlay.notif-overlay {
+  background: transparent;
+  z-index: 20;
+  display: block;
+}
+.panel.notif-panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 36px);
+  max-height: 60vh;
+  overflow-y: auto;
+  z-index: 30;
+  box-shadow: 0 18px 46px #16304d24;
+  color: #2b3a4f;
+}
+.notif-head {
+  padding: 14px 16px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-soft);
+}
+.notif-item {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.notif-item:last-child {
+  border-bottom: 0;
+}
+.notif-item strong {
+  display: block;
+  font-size: var(--text-base);
+  color: #22344c;
+  font-weight: 600;
+}
+.notif-item p {
+  margin: 3px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: #5c6b7e;
+}
+.notif-item small {
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.notif-empty {
+  padding: 30px 20px;
+  text-align: center;
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #4c7b63;
+  background: #eef7f2;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+}
+.main-content {
+  padding: 32px 34px;
+}
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  align-items: center;
+}
+.page-heading p {
+  font-size: var(--text-base);
+  margin-bottom: 0;
+}
+.heading-actions {
+  display: flex;
+  gap: 9px;
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 17px;
+  margin-bottom: 22px;
+}
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 22px;
+}
+.stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin-bottom: 17px;
+}
+.stat-top svg {
+  color: #5283bd;
+}
+.stat strong {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.8px;
+  font-weight: 650;
+  display: block;
+  margin-bottom: 9px;
+}
+.stat small {
+  font-size: var(--text-xs);
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.panel-title {
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.panel-title .muted {
+  font-size: var(--text-xs);
+}
+.charts {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.bars {
+  height: 223px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  justify-content: space-around;
+  padding: 8px 30px 23px;
+}
+.bars > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+}
+.bars span {
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+.bar {
+  width: 100%;
+  max-width: 44px;
+  background: #487cc1;
+  /* A chart bar cap, not a control corner: --radius-sm (8px) on a 44px-wide
+     column would visibly round the sales chart, so this stays a literal. */
+  border-radius: 5px 5px 0 0;
+  min-height: 4px;
+}
+.bars small {
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+/* Order-value range switch (KIRA-24): a segmented control in the sales panel
+   header. The selected segment is filled (--brand on white); the rest read as
+   quiet chips. :focus-visible stays visible for keyboard users. */
+.range-switch {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+.range-btn {
+  background: transparent;
+  border: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.range-btn.selected {
+  background: var(--brand);
+  color: white;
+}
+.range-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.sales-subtitle {
+  font-size: var(--text-sm);
+  margin: -8px 22px 6px;
+}
+/* Monthly (12) and Yearly (5) views pack more columns and larger money labels
+   than the 7-day view; let the sales chart scroll horizontally with a per-column
+   min-width and non-wrapping labels so dense labels never overlap or spill. The
+   desktop .bars flex-grow and every .bar rule stay untouched. */
+.panel.sales .bars {
+  overflow-x: auto;
+}
+.panel.sales .bars > div {
+  min-width: max-content;
+}
+.panel.sales .bars span {
+  white-space: nowrap;
+}
+.checklist h2 {
+  font-size: var(--text-2xl);
+  margin: 0 22px 9px;
+}
+.checklist > p {
+  font-size: var(--text-sm);
+  margin: 0 22px 15px;
+}
+.checklist > button {
+  display: flex;
+  width: calc(100% - 44px);
+  margin: 0 22px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  padding: 12px;
+  text-align: left;
+  color: #45617f;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+.checklist button span {
+  flex: 1;
+}
+.checklist button small {
+  font-size: var(--text-2xs);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+th {
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 13px 22px;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--text-xs);
+}
+td {
+  padding: 17px 22px;
+  border-bottom: 1px solid var(--border-soft);
+  color: #546377;
+}
+td strong {
+  font-weight: 550;
+  color: #263b56;
+}
+tr:last-child td {
+  border: 0;
+}
+.cell-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: 280px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.cell-name small {
+  font-size: var(--text-2xs);
+}
+.product-icon {
+  width: 36px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  font-size: 23px;
+  flex-shrink: 0;
+  background: var(--product-tint, transparent);
+}
+.badge {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.green {
+  background: var(--green-bg);
+  color: var(--green-fg);
+}
+.blue {
+  background: var(--blue-bg);
+  color: var(--blue-fg);
+}
+.red {
+  background: var(--red-bg);
+  color: var(--red-fg);
+}
+.gray {
+  background: var(--gray-bg);
+  color: var(--gray-fg);
+}
+/* Amber / warning status (KIRA-27). The console had green, blue, red and gray
+   badges but no "needs attention" tone, so paused and dirty states borrowed
+   .gray. Defined here for stories 2, 4 and 5; NOT used by any page yet. The
+   compound selector matches the .badge.notif-badge convention above. */
+.badge.amber {
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  color: var(--muted);
+}
+.search input {
+  border: 0;
+  box-shadow: none;
+  padding: 8px 0;
+  font-size: var(--text-sm);
+}
+.empty,
+.loading {
+  padding: 70px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty svg {
+  margin-bottom: 17px;
+}
+.empty h3 {
+  margin-bottom: 10px;
+  color: #64788f;
+}
+.empty p {
+  font-size: var(--text-base);
+}
+.loading {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+}
+/* Skeleton placeholder (KIRA-27) -------------------------------------------
+   A neutral block with a subtle left-to-right shimmer, for surfaces that know
+   their shape before they know their data. Size it at the call site (width /
+   height / margin); the block only owns the fill, the corner and the shimmer.
+   The prefers-reduced-motion block at the END of this file stops the shimmer.
+   Defined here for stories 2, 4 and 5; NOT used by any page yet. */
+.skeleton {
+  min-height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--border-soft);
+  background-image: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0%) 0%,
+    rgb(255 255 255 / 70%) 50%,
+    rgb(255 255 255 / 0%) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  animation: skeleton-shimmer 1.4s var(--motion-ease) infinite;
+}
+@keyframes skeleton-shimmer {
+  from {
+    background-position: -125% 0;
+  }
+  to {
+    background-position: 225% 0;
+  }
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #0f223b66;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+}
+.drawer {
+  background: var(--surface);
+  width: 560px;
+  max-width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 30px;
+  box-shadow: -20px 0 60px #18304b20;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.drawer-head h2 {
+  margin-bottom: 0;
+}
+.editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 19px;
+  margin: 24px 0;
+}
+.editor .wide {
+  grid-column: 1/-1;
+}
+.editor .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 25px 0;
+}
+.detail-items {
+  border-top: 1px solid var(--border-soft);
+}
+.detail-items > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--text-base);
+}
+.drawer p {
+  color: #61738c;
+  font-size: var(--text-md);
+}
+.messages {
+  margin: 24px 0;
+}
+.messages > div {
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 14px;
+  max-width: 90%;
+}
+.messages .support {
+  background: #eef5ff;
+  margin-left: auto;
+}
+.messages p {
+  margin: 6px 0 0;
+}
+.drawer form > label {
+  margin-bottom: 20px;
+}
+.settings-panel {
+  padding: 25px;
+  max-width: 850px;
+}
+.settings-panel > p {
+  margin-top: 10px;
+}
+
+/* ---------------------------------------------------------------------------
+   Sectioned Business Console Settings (KIRA-15)
+   A three-column enterprise console — a sticky left sub-nav, a co-mounted main
+   column of .settings-card sections and a right rail of derived state. Reuses
+   the shared tokens only: --surface, --border, --radius-md, --brand, the
+   --focus-border + --focus-ring treatment, --muted and the 1100px / 750px
+   breakpoints. No new colour scale is introduced.
+   --------------------------------------------------------------------------- */
+.settings-console {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+
+/* Left sub-nav: a supplemental jump menu rendered as a <nav> landmark. It is
+   never a focus trap and it never suppresses the focus ring. */
+.settings-subnav {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.settings-subnav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-subnav-group .eyebrow {
+  margin-bottom: 6px;
+}
+.settings-subnav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  text-decoration: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+}
+.settings-subnav-link:hover {
+  background: var(--surface-2);
+  color: var(--brand);
+}
+.settings-subnav-link[aria-current="true"] {
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-weight: 650;
+}
+/* Keyboard focus keeps the app's --focus-border border + --focus-ring wash —
+   the ring is swapped in for the outline, never simply removed. */
+.settings-subnav-link:focus-visible {
+  outline: none;
+  border-color: var(--focus-border);
+  box-shadow: var(--focus-ring);
+}
+.settings-subnav-link.is-action {
+  color: var(--brand);
+}
+.settings-subnav-link.is-action svg {
+  flex-shrink: 0;
+}
+
+/* Main column of anchored cards in reading order. */
+.settings-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.settings-card {
+  padding: 24px 25px;
+  scroll-margin-top: 24px;
+}
+.settings-card-head {
+  margin-bottom: 18px;
+}
+.settings-card-head h3 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.settings-card-head .muted {
+  font-size: var(--text-base);
+  margin: 0;
+}
+.settings-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-card-body > p {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+/* Forms inside cards. */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 460px;
+}
+.settings-form .secondary,
+.settings-form .primary {
+  align-self: flex-start;
+}
+.settings-check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 450;
+  font-size: var(--text-md);
+}
+.settings-check input {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+/* Staff and invite lists. */
+.settings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.settings-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.settings-list li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.settings-list li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-list strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.settings-list small {
+  font-size: var(--text-sm);
+}
+
+/* One-time private customer code. */
+.settings-code {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-code p {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.settings-code input {
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* Owner-approved / starter data actions. */
+.settings-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-setup-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.settings-setup-row .secondary {
+  align-self: flex-start;
+}
+.settings-setup-row .muted {
+  font-size: var(--text-base);
+  margin: 0;
+}
+
+/* The single store-settings save bar — one Save, one Discard, sticky to the
+   bottom of the main column. There is no per-card save. */
+.settings-savebar {
+  position: sticky;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  box-shadow: 0 10px 30px #16305217;
+}
+.settings-savebar-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+.settings-savebar.is-dirty .settings-savebar-status {
+  color: var(--ink-2);
+  font-weight: 550;
+}
+.settings-savebar .status-dot {
+  background: #c3ccd8;
+}
+.settings-savebar.is-dirty .status-dot {
+  background: var(--amber-fg);
+}
+.settings-savebar-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* Right rail of derived, read-only state. */
+.settings-rail {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-rail-card {
+  padding: 20px;
+}
+.settings-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.settings-rail-head .eyebrow {
+  margin-bottom: 0;
+}
+.settings-orders {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--text-md);
+  font-weight: 550;
+  margin-bottom: 14px;
+}
+.settings-checks {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.settings-checks li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+.settings-checks li svg {
+  flex-shrink: 0;
+  color: #b6c0cd;
+}
+.settings-checks li.is-ok {
+  color: var(--ink-2);
+}
+.settings-checks li.is-ok svg {
+  color: var(--green-fg);
+}
+.settings-rail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.settings-rail-actions .primary,
+.settings-rail-actions .secondary {
+  width: 100%;
+}
+.settings-rail-card .muted {
+  font-size: var(--text-sm);
+  margin: 0;
+}
+.settings-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.settings-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.settings-metric strong {
+  font-size: 26px;
+  letter-spacing: -0.6px;
+  font-weight: 650;
+}
+.settings-metric .muted {
+  font-size: var(--text-sm);
+}
+.status-dot.is-paused {
+  background: var(--amber-fg);
+}
+
+/* Sectioned settings responsive behaviour, on the shared breakpoints. */
+@media (max-width: 1100px) {
+  .settings-console {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .settings-rail {
+    position: static;
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .settings-rail-card {
+    flex: 1 1 260px;
+  }
+}
+@media (max-width: 750px) {
+  .settings-console {
+    grid-template-columns: 1fr;
+  }
+  /* The sub-nav is a supplemental jump menu; the cards remain in reading order
+     without it on narrow screens. */
+  .settings-subnav {
+    display: none;
+  }
+  .settings-rail {
+    flex-direction: column;
+  }
+  .settings-savebar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .settings-savebar-actions .primary,
+  .settings-savebar-actions .secondary {
+    flex: 1;
+  }
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 30px;
+  color: #a0adbd;
+  font-size: var(--text-2xs);
+}
+.login-shell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  background: var(--surface);
+}
+.login-story {
+  background: #112d4f;
+  color: white;
+  padding: 75px 14%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.login-story h1 {
+  font-size: 60px;
+  line-height: 1.1;
+  letter-spacing: -3px;
+  margin: 44px 0 25px;
+}
+.login-story p {
+  color: #a8bbd1;
+  font-size: 16px;
+}
+.login-story small {
+  letter-spacing: 2px;
+  color: #7190b2;
+  margin-top: 40px;
+}
+.login-boxes {
+  font-size: 58px;
+  margin: 25px 0;
+}
+.login-form {
+  max-width: 420px;
+  width: calc(100% - 70px);
+  margin: auto;
+}
+.login-form h2 {
+  font-size: 27px;
+}
+.login-form label {
+  margin: 25px 0;
+}
+.login-form .primary {
+  width: 100%;
+  margin: 5px 0 25px;
+}
+.demo-note {
+  background: var(--surface-2);
+  padding: 15px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  color: #5f7c9a;
+}
+.demo-note span {
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  color: #8e9daf;
+  line-height: 2;
+}
+@media (max-width: 1100px) {
+  aside {
+    width: 200px;
+  }
+  main {
+    margin-left: 200px;
+  }
+  .main-content {
+    padding: 25px;
+  }
+  .stats {
+    gap: 10px;
+  }
+  .stat {
+    padding: 17px;
+  }
+  .stat strong {
+    font-size: 23px;
+  }
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .charts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .header-right > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 750px) {
+  aside {
+    width: 65px;
+    padding: 20px 8px;
+  }
+  .brand {
+    padding: 0;
+  }
+  .brand > div:last-child,
+  .workspace,
+  .sidebar-foot,
+  nav button {
+    font-size: 0;
+  }
+  .brand .logo {
+    font-size: 20px;
+  }
+  nav {
+    margin-top: 30px;
+  }
+  nav button {
+    justify-content: center;
+    padding: 12px;
+  }
+  main {
+    margin-left: 65px;
+  }
+  header {
+    padding: 0 18px;
+  }
+  .main-content {
+    padding: 22px 15px;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .charts {
+    grid-template-columns: 1fr;
+  }
+  /* Keep the notification bell visible; hide the other header controls only. */
+  .header-right {
+    gap: 0;
+  }
+  .header-right > span {
+    display: none;
+  }
+  .notif-bell {
+    display: inline-flex;
+  }
+  .login-story {
+    display: none;
+  }
+  .login-shell {
+    grid-template-columns: 1fr;
+  }
+  .editor {
+    grid-template-columns: 1fr;
+  }
+  .editor .wide {
+    grid-column: auto;
+  }
+  .drawer {
+    padding: 22px;
+  }
+  h1 {
+    font-size: 25px;
+  }
+}
+/* --- Profile avatar + account menu (KIRA-3) ---------------------------------
+   Compound selectors (.panel.account-menu__panel) so the panel modifier beats
+   the base .panel rule regardless of source order, matching the notif-panel
+   pattern above. The trigger reuses the existing .avatar circle; only its
+   interactive states are added here. */
+.account-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.account-menu__trigger {
+  position: relative;
+  color: white;
+  font-weight: 600;
+  transition:
+    background var(--motion-duration) var(--motion-ease),
+    box-shadow var(--motion-duration) var(--motion-ease);
+}
+.account-menu__trigger:hover {
+  background: var(--brand);
+}
+/* Keyboard focus ring — never removed, and visually distinct from hover (below)
+   and the open state (below). */
+.account-menu__trigger:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.account-menu__trigger[aria-expanded="true"] {
+  background: var(--brand-strong);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px #b9cdea;
+  z-index: 41;
+}
+/* Transparent full-viewport catcher — dismisses on outside/second click.
+   Sits below the panel (40) and above the page; NOT a dimming background. */
+.account-menu__catcher {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  z-index: 30;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+.panel.account-menu__panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  min-width: 208px;
+  max-width: calc(100vw - 36px);
+  z-index: 40;
+  box-shadow: 0 18px 46px #16304d24;
+  color: #2b3a4f;
+}
+.account-menu__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.account-menu__head .avatar {
+  color: white;
+  flex-shrink: 0;
+}
+.account-menu__head strong {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 650;
+  color: #22344c;
+}
+.account-menu__head small {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.account-menu__item {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 0;
+  background: transparent;
+  color: #3d4c60;
+  font-size: var(--text-base);
+  font-weight: 550;
+}
+.account-menu__item svg {
+  color: var(--muted);
+}
+.account-menu__item:hover {
+  background: var(--surface-2);
+  color: var(--brand-strong);
+}
+.account-menu__item:hover svg {
+  color: var(--brand);
+}
+.account-menu__item:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+  background: var(--surface-2);
+}
+@media (max-width: 750px) {
+  /* Below 750px the sidebar collapses to icons and .sidebar-foot goes
+     font-size:0, so the header avatar becomes the only legible identity and
+     sign-out. Keep the header row laid out and the avatar visible; the
+     non-avatar children (environment pill + date spans) are hidden. The KIRA-2
+     notification bell is left as it is. */
+  .header-right {
+    display: flex;
+  }
+  .header-right > .demo-pill,
+  .header-right > span {
+    display: none;
+  }
+  .account-menu,
+  .account-menu__trigger {
+    display: inline-flex;
+  }
+}
+
+/* ===========================================================================
+   Reduced motion (KIRA-27) — KEEP THIS BLOCK LAST IN THE FILE.
+
+   Everything animated in the console is a 150ms micro-transition (the bell and
+   the account-menu trigger) or the skeleton shimmer; none of it carries
+   meaning. When the OS asks for less motion we collapse all of it rather than
+   curate exceptions. This block must stay at the END of the sheet so that no
+   rule declared later can re-enable motion at equal specificity: anything
+   appended below it would win on source order.
+   =========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* The shimmer is decorative; the skeleton still reads as a loading block
+     from its fill alone, so drop the moving highlight entirely. */
+  .skeleton {
+    animation: none !important;
+    background-image: none;
+  }
+}
+
+/* Supabase auth screens */
+.auth-inner {
+  display: grid;
+  gap: 14px;
+}
+.login-form h2 svg,
+.settings-form h4 svg {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.link-button {
+  background: none;
+  border: 0;
+  color: var(--brand);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 0;
+  justify-self: center;
+}
+.settings-form hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+.settings-form img {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px;
+}
+.image-field {
+  display: grid;
+  gap: 6px;
+}
+.image-field img {
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
