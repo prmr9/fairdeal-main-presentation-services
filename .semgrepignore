@@ -1,0 +1,14 @@
+# Semgrep reads this file INSTEAD of its default ignore list, so the defaults are repeated.
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
+security-reports/
+sbom/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+# Dependency lockfiles are covered by OSV-Scanner and Grype.
+package-lock.json

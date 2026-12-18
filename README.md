@@ -81,6 +81,8 @@ docs/                   project guide, parity report, API notes
 
 ## Building for production
 
+CI/CD runs on GitHub Actions. `release-bundles.yml` builds verified, checksummed admin and customer-web bundles per environment (Development, Staging, Production); a hosting target is still to be chosen ([docs/DEVSECOPS.md](docs/DEVSECOPS.md)).
+
 - **Admin**: `npm run build`, then host `admin/dist` on HTTPS behind the same origin as the API (`/api`), or let the API serve it with `ADMIN_DIST=/path/to/admin/dist`. Add the production URL to the Supabase redirect allowlist.
 - **Android**: install Java 17 and Android SDK 36, then run `npm run android:apk` (output `dist/Kirana-Quick-Demo.apk`). Signed pilot and production builds use `scripts/build-pilot-android.sh` / `scripts/build-customer-android.sh` with `EXPO_PUBLIC_API_URL` set to the HTTPS API. Full notes are in [docs/PROJECT-GUIDE.md](docs/PROJECT-GUIDE.md).
 
@@ -89,6 +91,7 @@ docs/                   project guide, parity report, API notes
 - The frontends only ever hold the Supabase **publishable** key and user session tokens. Roles and permissions are enforced by the API.
 - Admin sessions are scoped to the browser tab (sessionStorage). Customer sessions use the encrypted SecureStore on Android.
 - Never add `.env` files with secrets to the repository (gitignored).
+- Every push and PR runs secret, dependency, SAST and workflow scans. Every build is checked by `scripts/security/check-bundle.py` so that no privileged key ships in a bundle. See [docs/DEVSECOPS.md](docs/DEVSECOPS.md), [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -1,0 +1,47 @@
+# PASSIVE OWASP ZAP baseline of the deployed STAGING clients (headers, CSP, cookies, mixed
+# content, information disclosure). Never production; never active against these origins.
+# Active API testing is owned by the API repository's dast.yml (it owns the endpoints and can
+# run against a disposable instance). Reports NOT RUN until the staging URLs are configured.
+name: DAST (OWASP ZAP baseline)
+on:
+  schedule:
+    - cron: "11 5 * * 6" # Saturdays 05:11 UTC
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: dast-staging
+  cancel-in-progress: false
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: Staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ZAP baseline of Staging clients
+        env:
+          ADMIN_URL: ${{ vars.STAGING_ADMIN_URL }}
+          CUSTOMER_WEB_URL: ${{ vars.STAGING_CUSTOMER_WEB_URL }}
+          PRODUCTION_ORIGINS: ${{ vars.PRODUCTION_ORIGINS }}
+        run: |
+          status=0 ran=0
+          if [ -n "$ADMIN_URL" ]; then ran=1; bash scripts/security/dast-baseline.sh admin-console "${ADMIN_URL%/}" || status=$?; fi
+          if [ -n "$CUSTOMER_WEB_URL" ]; then ran=1; bash scripts/security/dast-baseline.sh customer-web "${CUSTOMER_WEB_URL%/}" || status=$?; fi
+          if [ "$ran" = 0 ]; then
+            echo "::warning title=DAST NOT run::Set STAGING_ADMIN_URL and/or STAGING_CUSTOMER_WEB_URL in the Staging environment."
+            echo "### DAST (staging clients): **NOT RUN** - no staging URL configured." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dast-staging-report
+          path: |
+            security-reports/zap/*.html
+            security-reports/zap/*.json
+          retention-days: 30
+          if-no-files-found: ignore

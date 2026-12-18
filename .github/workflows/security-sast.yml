@@ -1,0 +1,53 @@
+# Semgrep Community Edition (open source, no account or token): OWASP Top 10, React,
+# TypeScript/JavaScript, JWT, XSS, Python and the project rules in .semgrep/ (client-side
+# credential exposure, public env variables, token storage, auth-callback redirects).
+# Pull requests and main pushes report only findings the change introduces (baseline commit);
+# the weekly run reports the whole repository. Policy: ERROR-severity findings block.
+# SARIF is kept as an artifact: GitHub code scanning is not available on private repositories
+# without GitHub Code Security (Team/Enterprise plans).
+name: SAST (Semgrep)
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      base:
+        description: Commit to compare against (only new findings are reported)
+        type: string
+        default: ""
+  schedule:
+    - cron: "17 2 * * 1" # Mondays 02:17 UTC: full repository
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: sast-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Semgrep
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base || '' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ]; then
+            bash scripts/security/sast-scan.sh --fail-on error
+          else
+            bash scripts/security/sast-scan.sh --baseline "$BASE" --fail-on error
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sast-report
+          path: |
+            security-reports/semgrep.sarif
+            security-reports/sast.json
+          retention-days: 30
+          if-no-files-found: warn

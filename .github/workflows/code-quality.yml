@@ -1,0 +1,57 @@
+# SonarQube Cloud: bugs, vulnerabilities, security hotspots, code smells, duplication,
+# coverage and the quality gate (sonar.qualitygate.wait=true makes a failed gate fail this job).
+# Free plan: private projects up to 50k lines of code in total (this repository: ~9k).
+# Not configured yet? The job says so loudly in its summary and passes, so the pipeline keeps
+# working until SONAR_TOKEN is added (docs/DEVSECOPS.md, "Manual actions").
+name: Code quality (SonarQube Cloud)
+on:
+  pull_request:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check configuration
+        id: config
+        env:
+          CONFIGURED: ${{ secrets.SONAR_TOKEN != '' }}
+        run: |
+          echo "configured=${CONFIGURED}" >> "$GITHUB_OUTPUT"
+          if [ "${CONFIGURED}" != "true" ]; then
+            echo "::warning title=SonarQube Cloud NOT run::SONAR_TOKEN is not configured (Dependabot and fork PRs never receive it)."
+            printf "### SonarQube Cloud\n\n**NOT RUN** - \`SONAR_TOKEN\` is not available to this run. No quality gate was evaluated.\n" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.config.outputs.configured == 'true'
+        with:
+          fetch-depth: 0 # blame data and new-code detection
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.config.outputs.configured == 'true'
+        with:
+          node-version: 24
+      - name: Tests with coverage
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          npm ci --no-fund
+          npm run test:coverage -w admin
+          # Node reports paths relative to admin/; Sonar resolves them from the repository root.
+          sed -i 's#^SF:src/#SF:admin/src/#' admin/coverage/lcov.info
+      - name: SonarQube Cloud scan and quality gate
+        if: steps.config.outputs.configured == 'true'
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}

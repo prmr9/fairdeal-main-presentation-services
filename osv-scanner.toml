@@ -1,0 +1,11 @@
+# OSV-Scanner configuration: accepted dependency risks.
+#
+# Every entry MUST carry: the advisory id, a reason, the owner (in the reason) and an
+# ignoreUntil review date no more than 90 days out. Expired entries stop being ignored
+# automatically, so the finding resurfaces and must be re-reviewed. See SECURITY.md.
+#
+# Example (keep commented unless a real, reviewed exception exists):
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31T00:00:00Z
+# reason = "Owner: @prmr9. Build-time only dependency, input is trusted; upstream fix pending."

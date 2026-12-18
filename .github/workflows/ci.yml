@@ -1,27 +1,54 @@
+# Typecheck (admin + customer app), build the admin console, run tests, audit dependencies and
+# prove the built bundle carries no privileged credentials. `gates` is the single aggregate check.
+# Runs on every pushed branch except main; pipeline-main.yml calls it for main.
 name: CI
 on:
   push:
-  pull_request:
+    branches-ignore: [main]
+  workflow_call:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   node-frontends:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: npm ci
+          cache: npm
+      - run: npm ci --no-fund
       - name: Typecheck (admin + customer app)
         run: npm run typecheck
       - name: Build admin
         run: npm run build
+      - name: Admin bundle carries no privileged credentials
+        run: python3 scripts/security/check-bundle.py admin/dist
       - name: Test
         run: npm test
       - name: Dependency audit (critical)
         run: npm audit --audit-level=critical
+      - name: Registry signatures and provenance of installed packages
+        run: npm audit signatures
   gates:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: always()
     needs: [node-frontends]
+    permissions: {}
     steps:
-      - run: '[ "${{ needs.node-frontends.result }}" = "success" ]'
+      - name: Every upstream job must have SUCCEEDED
+        env:
+          RESULT: ${{ needs.node-frontends.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::node-frontends: $RESULT"; exit 1
+          fi
