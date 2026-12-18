@@ -1,0 +1,38 @@
+# Lint and security-audit the workflows themselves (actionlint + zizmor, pinned images).
+# OpenSSF Scorecard is intentionally not used: on a private GitHub Free repository most of its
+# checks cannot read branch protection or publish results; zizmor covers workflow hygiene.
+name: Workflow security
+on:
+  pull_request:
+    paths:
+      - .github/**
+      - scripts/security/**
+  workflow_call:
+  schedule:
+    - cron: "5 4 * * 4" # Thursdays: catches newly published zizmor/actionlint audits
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: workflows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint + zizmor
+        env:
+          GH_TOKEN: ${{ github.token }} # read-only token: zizmor's online audits of action refs
+        run: bash scripts/security/workflow-scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: workflow-security-report
+          path: security-reports/zizmor.sarif
+          retention-days: 30
+          if-no-files-found: warn

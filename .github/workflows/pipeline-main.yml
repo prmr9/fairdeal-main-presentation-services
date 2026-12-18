@@ -1,0 +1,80 @@
+# The main-branch pipeline: every check runs once per commit on main, one security gate
+# aggregates them, and only a green commit produces Development release bundles.
+#   ci | code-quality | sast | secrets | dependencies | workflows | sbom -> security-gate
+#                                                                          -> release-bundles (Development)
+# Staging and Production bundles are built manually from release-bundles.yml.
+name: Main pipeline
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: main-pipeline
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  code-quality:
+    uses: ./.github/workflows/code-quality.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  sast:
+    uses: ./.github/workflows/security-sast.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  secrets:
+    uses: ./.github/workflows/secret-scanning.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  dependencies:
+    uses: ./.github/workflows/dependency-security.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  workflows:
+    uses: ./.github/workflows/workflow-security.yml
+    permissions:
+      contents: read
+  sbom:
+    uses: ./.github/workflows/sbom.yml
+    permissions:
+      contents: read
+  security-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [ci, code-quality, sast, secrets, dependencies, workflows, sbom]
+    permissions: {}
+    steps:
+      - name: Every check must have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          lines = ["### Security gate", "", "| Check | Result |", "|---|---|"]
+          bad = [name for name, job in needs.items() if job["result"] != "success"]
+          lines += ["| %s | %s |" % (name, job["result"]) for name, job in needs.items()]
+          lines += ["", "**BLOCKED**: " + ", ".join(bad) if bad else "**PASSED**: the commit may be released."]
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          sys.exit(1 if bad else 0)
+          EOF
+  development-bundles:
+    needs: [security-gate]
+    uses: ./.github/workflows/release-bundles.yml
+    permissions:
+      contents: read
+    with:
+      environment: Development

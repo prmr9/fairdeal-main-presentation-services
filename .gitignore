@@ -49,3 +49,9 @@ __pycache__/
 # otherwise crowd out the real diff in review)
 .devagent-session
 .devagent-suite-cache.json
+
+# Security tooling output (CI uploads these as artifacts)
+security-reports/
+sbom/
+coverage/
+admin/coverage/

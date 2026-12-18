@@ -1,0 +1,63 @@
+# Project-specific Semgrep rules for the FairDeal admin console (React/Vite) and customer app
+# (Expo React Native + web). Generic React/OWASP coverage comes from the registry packs.
+rules:
+  - id: fairdeal-privileged-supabase-key-in-client
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Privileged credential referenced in client code. Browser and mobile bundles are public:
+      only the Supabase URL and PUBLISHABLE key (served by the API's /api/v1/config) may reach
+      them. Secret/service_role keys, SMTP/Brevo credentials and database URLs stay in the API.
+    paths:
+      include: [admin/src/, mobile/]
+    pattern-either:
+      - pattern-regex: (?i)\b(SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE|SMTP_PASS|BREVO_API_KEY|DATABASE_URL)\b
+      - pattern-regex: \bsb_secret_[A-Za-z0-9_-]+
+      - pattern-regex: \bxkeysib-[A-Za-z0-9_-]+
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+
+  - id: fairdeal-expo-public-secret
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      EXPO_PUBLIC_* / VITE_* variables are compiled into the shipped bundle and readable by anyone.
+      A name containing SECRET, PASSWORD, TOKEN or PRIVATE suggests a credential; keep it server-side.
+    pattern-either:
+      - pattern-regex: \bprocess\.env\.EXPO_PUBLIC_[A-Z0-9_]*(SECRET|PASSWORD|TOKEN|PRIVATE)[A-Z0-9_]*
+      - pattern-regex: \bimport\.meta\.env\.VITE_[A-Z0-9_]*(SECRET|PASSWORD|TOKEN|PRIVATE)[A-Z0-9_]*
+    metadata:
+      category: security
+      cwe: "CWE-200: Exposure of Sensitive Information"
+
+  - id: fairdeal-token-in-local-storage
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Session material written to localStorage survives the tab and is readable by any injected
+      script. The admin console keeps Supabase sessions in sessionStorage; mobile uses SecureStore.
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($KEY, ...)
+          - pattern: window.localStorage.setItem($KEY, ...)
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(token|session|auth|jwt|password).*
+    metadata:
+      category: security
+      cwe: "CWE-922: Insecure Storage of Sensitive Information"
+
+  - id: fairdeal-open-redirect-from-url
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Navigation target taken from the URL. Auth callbacks (invite, recovery) must only redirect to
+      same-origin paths or the Supabase redirect allow-list; validate before assigning.
+    pattern-either:
+      - pattern: window.location.href = new URLSearchParams(...).get(...)
+      - pattern: window.location.assign(new URLSearchParams(...).get(...))
+      - pattern: window.location.replace(new URLSearchParams(...).get(...))
+    metadata:
+      category: security
+      cwe: "CWE-601: Open Redirect"

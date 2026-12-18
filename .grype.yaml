@@ -1,0 +1,8 @@
+# Grype configuration for SBOM and container-image assessment (scripts/security/sbom.sh).
+# Accepted risks: every `ignore` entry needs a comment line directly above it with
+#   reason, owner and review-by date (max 90 days), e.g.
+#   # GHSA-xxxx: build tool only, not in runtime image. Owner @prmr9. Review by 2027-03-31.
+#   - vulnerability: GHSA-xxxx-xxxx-xxxx
+# Expired entries must be removed or renewed with a fresh justification (SECURITY.md).
+check-for-app-update: false
+ignore: []

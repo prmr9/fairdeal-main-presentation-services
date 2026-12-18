@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/*.test.ts",
+    "test:coverage": "mkdir -p coverage && node --enable-source-maps --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=dot --test-reporter-destination=stdout src/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

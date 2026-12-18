@@ -1,0 +1,41 @@
+# Software Bill of Materials (CycloneDX 1.6 JSON + SPDX 2.3 JSON) and Grype assessment for the
+# admin console and the customer app (runtime npm dependencies of each workspace).
+# Runs on main (via pipeline-main.yml) and weekly; critical findings fail the run.
+# (Artifact attestations need GitHub Enterprise Cloud for private repositories.)
+name: SBOM
+on:
+  workflow_call:
+  schedule:
+    - cron: "37 3 * * 5" # Fridays 03:37 UTC
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: sbom-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-fund
+      - name: Generate and assess SBOMs
+        run: bash scripts/security/sbom.sh --fail-on critical
+      - name: Checksums
+        if: always()
+        run: |
+          if [ -d sbom ]; then (cd sbom && sha256sum ./*.json > SHA256SUMS && cat SHA256SUMS); fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom/
+          retention-days: 90
+          if-no-files-found: error

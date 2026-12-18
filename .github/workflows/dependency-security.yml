@@ -1,0 +1,56 @@
+# Known vulnerabilities in dependencies with Google's OSV-Scanner (open source, no token),
+# reading package-lock.json (npm workspaces admin/ and mobile/).
+# * pull requests / main: blocks a NEW high or critical vulnerability the change introduces
+# * weekly: full scan; any critical blocks (new advisories against unchanged dependencies)
+# Accepted risks: osv-scanner.toml (reason + owner + ignoreUntil). Dependabot raises the fix PRs.
+name: Dependency security (OSV-Scanner)
+on:
+  pull_request:
+    paths:
+      - "**/package.json"
+      - "**/package-lock.json"
+      - osv-scanner.toml
+      - scripts/security/**
+      - .github/workflows/dependency-security.yml
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        default: ""
+  schedule:
+    - cron: "23 3 * * 3" # Wednesdays 03:23 UTC
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: deps-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  osv-scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: OSV-Scanner
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base || '' }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ]; then
+            bash scripts/security/dependency-scan.sh --fail-on critical
+          else
+            bash scripts/security/dependency-scan.sh --base "$BASE" --fail-on high
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dependency-report
+          path: |
+            security-reports/osv-head.json
+            security-reports/dependencies.json
+          retention-days: 30
+          if-no-files-found: warn
