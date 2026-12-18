@@ -14,7 +14,7 @@ updates:
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 3
+      default-days: 7 # security updates are not delayed by cooldown
       semver-major-days: 14
     commit-message:
       prefix: "deps"
