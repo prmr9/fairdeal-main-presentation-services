@@ -145,6 +145,18 @@ export function listState({
   return "rows";
 }
 
+/** Overview and Settings are not lists: they have no rows, count or search. */
+export const isListPage = (page: string) =>
+  page !== "dashboard" && page !== "settings";
+
+/**
+ * Whether a page has data from a successful load. main.tsx keeps `data` null
+ * until a load succeeds (changing page clears it), so a failed first load has
+ * no data, while a failed refresh keeps its data on screen. An empty list or
+ * an Overview payload with zeros still counts as data.
+ */
+export const hasData = (data: unknown): boolean => data != null;
+
 export function countText(
   shown: number,
   total: number,

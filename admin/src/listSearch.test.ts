@@ -130,6 +130,42 @@ test('a refresh or retry keeps the right state while it is loading', async () =>
   assert.equal(listState({ loading: false, failed: false, loaded: false, total: 0, shown: 0 }), 'loading');
 });
 
+test('hasData counts only a successful load as data, including empty results', async () => {
+  const { hasData, listState } = await load();
+  // No data yet (first load, page change, failed first load).
+  assert.equal(hasData(null), false);
+  assert.equal(hasData(undefined), false);
+  // A successful load, even when it is empty or all zeros, is data.
+  assert.equal(hasData([]), true);
+  assert.equal(hasData([order]), true);
+  assert.equal(hasData({ revenue: 0, orders: 0 }), true);
+  assert.equal(hasData(0), true);
+  assert.equal(hasData(''), true);
+  // Wired into listState the way main.tsx does it.
+  const state = (data: unknown, failed: boolean) =>
+    listState({ loading: false, failed, loaded: hasData(data), total: Array.isArray(data) ? data.length : 1, shown: Array.isArray(data) ? data.length : 1 });
+  assert.equal(state(null, true), 'failed', 'a failed load without data shows Couldn\'t load');
+  assert.equal(state(null, false), 'loading');
+  assert.equal(state([], false), 'empty', 'a really empty list is not a failure');
+  assert.equal(state([order], true), 'rows', 'a failed refresh keeps the data on screen');
+  assert.equal(state({ revenue: 0 }, true), 'rows', 'Overview keeps its data after a failed refresh');
+});
+
+test('isListPage excludes only Overview and Settings', async () => {
+  const { isListPage } = await load();
+  assert.equal(isListPage('dashboard'), false);
+  assert.equal(isListPage('settings'), false);
+  for (const page of ['orders', 'tickets', 'product-requests', 'verifications', 'products', 'customers'])
+    assert.equal(isListPage(page), true, page);
+});
+
+test('main.tsx derives the list state from hasData and isListPage', () => {
+  const main = source('./main.tsx');
+  assert.match(main, /loaded:\s*hasData\(data\)/, 'loaded must come from hasData(data)');
+  assert.match(main, /isList\s*=\s*isListPage\(page\)/, 'isList must come from isListPage(page)');
+  assert.doesNotMatch(main, /loaded:\s*data\s*[!=]=/, 'no inline, untested data comparison');
+});
+
 test('the real table cells feed the search', async () => {
   const { filterRows, rowCells } = await load();
   const lookups = {

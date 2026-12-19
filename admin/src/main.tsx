@@ -38,6 +38,8 @@ import {
   MONEY_COLUMNS,
   filterRows,
   listState,
+  hasData,
+  isListPage,
   countText,
 } from "./listSearch";
 import {
@@ -650,13 +652,13 @@ function App() {
   const rows: Row[] = filterRows(allRows, search, (row) =>
     rowCells(page, row, { customers, categories }),
   );
-  const isList = page !== "dashboard" && page !== "settings";
+  const isList = isListPage(page);
   const pageName = menu.find((x) => x[0] === page)?.[1] || label(page);
   const noun = pageName.toLowerCase();
   const state = listState({
     loading,
     failed: loadFailed,
-    loaded: data != null,
+    loaded: hasData(data),
     total: isList ? allRows.length : 1,
     shown: isList ? rows.length : 1,
   });
