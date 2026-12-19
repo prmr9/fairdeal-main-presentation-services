@@ -94,7 +94,7 @@ export function Button({
         style,
       ]}
     >
-      <T bold style={{ color: outline ? C.blue : "white", fontSize: 14 }}>
+      <T bold style={[u.buttonText, outline ? tint.blue() : u.onBrand]}>
         {title}
       </T>
     </Pressable>
@@ -103,9 +103,7 @@ export function Button({
 export function Input({ label, value, onChangeText, ...props }: any) {
   return (
     <View style={{ marginBottom: 16 }}>
-      {label && (
-        <T style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>{label}</T>
-      )}
+      {label && <T style={u.inputLabel}>{label}</T>}
       <TextInput
         accessibilityLabel={label || props.placeholder}
         placeholderTextColor="#a0a6b0"
@@ -120,13 +118,11 @@ export function Input({ label, value, onChangeText, ...props }: any) {
 export function Empty({ icon = "📦", title, body, action }: any) {
   return (
     <View style={{ padding: 34, alignItems: "center", gap: 14 }}>
-      <T style={{ fontSize: 52 }}>{icon}</T>
-      <T bold style={{ fontSize: 20, textAlign: "center" }}>
+      <T style={u.emptyIcon}>{icon}</T>
+      <T bold style={u.emptyTitle}>
         {title}
       </T>
-      <T style={{ textAlign: "center", lineHeight: 22, color: C.muted }}>
-        {body}
-      </T>
+      <T style={u.emptyBody}>{body}</T>
       {action}
     </View>
   );
@@ -166,27 +162,12 @@ export function Art({ p, large = false }: { p: Row; large?: boolean }) {
         <T
           bold
           numberOfLines={2}
-          style={{
-            color: "white",
-            fontSize: large ? 20 : 12,
-            textAlign: "center",
-            paddingHorizontal: 5,
-          }}
+          style={[u.packBrand, large && u.packBrandLarge]}
         >
           {p.brand || p.name}
         </T>
-        <T style={{ fontSize: large ? 57 : 31, textAlign: "center" }}>
-          {p.icon || "📦"}
-        </T>
-        <T
-          style={{
-            color: "white",
-            fontSize: large ? 11 : 7,
-            textAlign: "center",
-          }}
-        >
-          DEMO PACK
-        </T>
+        <T style={[u.packIcon, large && u.packIconLarge]}>{p.icon || "📦"}</T>
+        <T style={[u.packCaption, large && u.packCaptionLarge]}>DEMO PACK</T>
         <View style={u.packBottom} />
       </View>
     </View>
@@ -274,42 +255,24 @@ export function ProductCard({
         <View style={u.productImage}>
           <Art p={p} />
           <View style={u.discount}>
-            <T bold style={{ fontSize: 9, color: "white" }}>
+            <T bold style={u.discountText}>
               {Math.round((1 - p.price / p.mrp) * 100)}% OFF
             </T>
           </View>
         </View>
         <View style={u.unit}>
-          <T numberOfLines={1} style={{ color: C.blue, fontSize: 9 }}>
+          <T numberOfLines={1} style={[u.unitText, tint.blue()]}>
             {p.unit}
           </T>
         </View>
-        <T
-          numberOfLines={2}
-          style={{ fontSize: 12, lineHeight: 17, height: 36, marginTop: 6 }}
-        >
+        <T numberOfLines={2} style={u.productName}>
           {p.name}
         </T>
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 5,
-            alignItems: "center",
-            marginVertical: 7,
-          }}
-        >
-          <T bold style={{ fontSize: 12 }}>
+        <View style={u.priceRow}>
+          <T bold style={u.price}>
             {money(p.price)}
           </T>
-          <T
-            style={{
-              textDecorationLine: "line-through",
-              fontSize: 9,
-              color: C.muted,
-            }}
-          >
-            {money(p.mrp)}
-          </T>
+          <T style={u.mrp}>{money(p.mrp)}</T>
         </View>
       </Pressable>
       <Quantity
@@ -325,6 +288,34 @@ export function Busy() {
   return <ActivityIndicator color={C.blue} style={{ margin: 30 }} />;
 }
 export const u = StyleSheet.create({
+  buttonText: { fontSize: 14 },
+  onBrand: { color: C.white },
+  inputLabel: { fontSize: 12, color: C.muted, marginBottom: 8 },
+  emptyIcon: { fontSize: 52 },
+  emptyTitle: { fontSize: 20, textAlign: "center" },
+  emptyBody: { textAlign: "center", lineHeight: 22, color: C.muted },
+  packBrand: {
+    color: C.white,
+    fontSize: 12,
+    textAlign: "center",
+    paddingHorizontal: 5,
+  },
+  packBrandLarge: { fontSize: 20 },
+  packIcon: { fontSize: 31, textAlign: "center" },
+  packIconLarge: { fontSize: 57 },
+  packCaption: { color: C.white, fontSize: 7, textAlign: "center" },
+  packCaptionLarge: { fontSize: 11 },
+  discountText: { fontSize: 9, color: C.white },
+  unitText: { fontSize: 9 },
+  productName: { fontSize: 12, lineHeight: 17, height: 36, marginTop: 6 },
+  priceRow: {
+    flexDirection: "row",
+    gap: 5,
+    alignItems: "center",
+    marginVertical: 7,
+  },
+  price: { fontSize: 12 },
+  mrp: { textDecorationLine: "line-through", fontSize: 9, color: C.muted },
   button: {
     minHeight: 46,
     borderRadius: 9,
