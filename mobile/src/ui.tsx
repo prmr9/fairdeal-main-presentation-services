@@ -26,6 +26,15 @@ export const C = {
   line: "#e9ebf0",
   bg: "#f5f6fa",
   purple: "#4b168a",
+  noticeInk: "#246d42",
+  errorInk: "#a93c45",
+  danger: "#b43d4a",
+};
+// C.blue and C.green can be re-themed from /config at runtime, so brand text
+// colours are read at render time instead of being frozen in a StyleSheet.
+export const tint = {
+  blue: () => ({ color: C.blue }),
+  green: () => ({ color: C.green }),
 };
 export function T({ children, style, bold = false, ...props }: any) {
   return (

@@ -39,6 +39,7 @@ import {
   ProductCard,
   Quantity,
   C,
+  tint,
   u,
 } from "./src/ui";
 import {
@@ -311,7 +312,7 @@ function Main() {
       <T bold style={u.heading}>
         Connect to your server
       </T>
-      <T style={{ lineHeight: 23, marginBottom: 20, color: C.muted }}>
+      <T style={s.connectHint}>
         Start the API on your computer, then enter its address below. With ADB
         reverse enabled, use http://127.0.0.1:4100.
       </T>
@@ -353,19 +354,17 @@ function Main() {
       >
         {notice ? (
           <View style={s.notice}>
-            <T style={{ color: "#246d42", fontSize: 12 }}>{notice}</T>
+            <T style={s.noticeText}>{notice}</T>
           </View>
         ) : null}
         {error ? (
           <Pressable style={s.error} onPress={() => setError("")}>
-            <T style={{ color: "#a93c45", fontSize: 12, lineHeight: 18 }}>
-              {error} ×
-            </T>
+            <T style={s.errorText}>{error} ×</T>
           </Pressable>
         ) : null}
         {signed && config.demoMode && (
           <View style={{ padding: 8, backgroundColor: "#fff0da" }}>
-            <T style={{ textAlign: "center", fontSize: 12 }}>
+            <T style={s.demoBannerText}>
               Demo testing only · Use fictional details · No real fulfilment
             </T>
           </View>
@@ -399,14 +398,14 @@ function Main() {
           <ScrollView contentContainerStyle={s.login}>
             <View style={s.loginArt}>
               <View style={s.logo}>
-                <T bold style={{ color: C.blue, fontSize: 35 }}>
+                <T bold style={[s.logoMark, tint.blue()]}>
                   K
-                  <T bold style={{ color: C.green, fontSize: 35 }}>
+                  <T bold style={[s.logoMark, tint.green()]}>
                     Q
                   </T>
                 </T>
               </View>
-              <T bold style={{ fontSize: 23, marginTop: 15, color: C.blue }}>
+              <T bold style={[s.loginTitle, tint.blue()]}>
                 Kirana Quick
               </T>
               <View style={s.loginPacks}>
@@ -427,13 +426,13 @@ function Main() {
               </View>
             </View>
             <View style={{ padding: 25 }}>
-              <T bold style={{ fontSize: 30, lineHeight: 39 }}>
+              <T bold style={s.loginHeadline}>
                 Supplies for Your Shop
               </T>
-              <T bold style={{ fontSize: 30, color: C.blue, lineHeight: 39 }}>
+              <T bold style={[s.loginHeadline, tint.blue()]}>
                 Wholesale Platform
               </T>
-              <T style={{ fontSize: 19, marginTop: 22, marginBottom: 20 }}>
+              <T style={s.loginPrompt}>
                 {recovery
                   ? "Set a new password"
                   : challenge
@@ -481,7 +480,7 @@ function Main() {
                   />
                   {demoCode && (
                     <View style={s.demo}>
-                      <T style={{ fontSize: 12, color: C.blue }}>
+                      <T style={[s.smallText, tint.blue()]}>
                         Local demo code: {demoCode} · No SMS is sent
                       </T>
                     </View>
@@ -509,7 +508,7 @@ function Main() {
                     }}
                     style={{ padding: 15, alignItems: "center" }}
                   >
-                    <T style={{ color: C.blue, fontSize: 12 }}>
+                    <T style={[s.smallText, tint.blue()]}>
                       Change number / request new code
                     </T>
                   </Pressable>
@@ -1061,9 +1060,7 @@ function Main() {
                             <Art p={p} />
                           </View>
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <T style={{ fontSize: 12, lineHeight: 18 }}>
-                              {p.name}
-                            </T>
+                            <T style={s.cartLineName}>{p.name}</T>
                             <T style={[u.muted, { marginTop: 6 }]}>{p.unit}</T>
                             <T bold style={{ marginVertical: 10 }}>
                               {money(p.price)}
@@ -1071,23 +1068,12 @@ function Main() {
                             {lineMessage && (
                               <T
                                 accessibilityRole="alert"
-                                style={{
-                                  color: "#b43d4a",
-                                  fontSize: 11,
-                                  marginBottom: 8,
-                                }}
+                                style={s.cartLineReason}
                               >
                                 {lineMessage}
                               </T>
                             )}
-                            <View
-                              style={{
-                                flexDirection: "row",
-                                flexWrap: "wrap",
-                                alignItems: "center",
-                                gap: 8,
-                              }}
-                            >
+                            <View style={s.cartLineActions}>
                               <View style={{ width: 108 }}>
                                 <Quantity
                                   count={p.quantity}
@@ -1102,19 +1088,14 @@ function Main() {
                                 accessibilityState={{ disabled: busy }}
                                 disabled={busy}
                                 onPress={() => void quantity(p, 0)}
-                                style={({ pressed }) => ({
-                                  minHeight: 44,
-                                  minWidth: 44,
-                                  paddingHorizontal: 10,
-                                  justifyContent: "center",
-                                  alignItems: "center",
-                                  opacity: busy ? 0.4 : pressed ? 0.6 : 1,
-                                })}
+                                style={({ pressed }) => [
+                                  s.removeButton,
+                                  busy
+                                    ? s.removeDisabled
+                                    : pressed && s.removePressed,
+                                ]}
                               >
-                                <T
-                                  bold
-                                  style={{ color: "#b43d4a", fontSize: 12 }}
-                                >
+                                <T bold style={s.removeText}>
                                   Remove
                                 </T>
                               </Pressable>
@@ -1267,10 +1248,7 @@ function Main() {
                       </T>
                     )}
                     {cart.items.some((p: Row) => !p.available) && (
-                      <T
-                        accessibilityRole="alert"
-                        style={{ color: "#b43d4a", marginBottom: 15 }}
-                      >
+                      <T accessibilityRole="alert" style={s.checkoutBlocked}>
                         Update or remove the marked items to place your order.
                       </T>
                     )}
@@ -1578,6 +1556,35 @@ const s = StyleSheet.create({
   },
   error: { padding: 14, backgroundColor: "#fff0f0", zIndex: 10 },
   notice: { padding: 13, backgroundColor: "#e8f6ed" },
+  noticeText: { color: C.noticeInk, fontSize: 12 },
+  errorText: { color: C.errorInk, fontSize: 12, lineHeight: 18 },
+  demoBannerText: { textAlign: "center", fontSize: 12 },
+  connectHint: { lineHeight: 23, marginBottom: 20, color: C.muted },
+  logoMark: { fontSize: 35 },
+  loginTitle: { fontSize: 23, marginTop: 15 },
+  loginHeadline: { fontSize: 30, lineHeight: 39 },
+  loginPrompt: { fontSize: 19, marginTop: 22, marginBottom: 20 },
+  smallText: { fontSize: 12 },
+  // KIRA-51 cart line: reason, Stepper + Remove row (wraps at 320 px), Remove.
+  cartLineName: { fontSize: 12, lineHeight: 18 },
+  cartLineReason: { color: C.danger, fontSize: 11, marginBottom: 8 },
+  cartLineActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
+  removeButton: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  removePressed: { opacity: 0.6 },
+  removeDisabled: { opacity: 0.4 },
+  removeText: { color: C.danger, fontSize: 12 },
+  checkoutBlocked: { color: C.danger, marginBottom: 15 },
   topbar: {
     flexDirection: "row",
     alignItems: "center",
