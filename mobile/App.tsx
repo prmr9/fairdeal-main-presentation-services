@@ -57,7 +57,12 @@ import {
   Notifications,
   confirmAction,
 } from "./src/screens";
-import { cartLineMessage, type QuantityLimits } from "./src/cartQuantity";
+import {
+  cartLineMessage,
+  changeQuantity,
+  checkoutBlockedMessage,
+  type QuantityLimits,
+} from "./src/cartQuantity";
 import { InviteLogin, ChangeCustomerPassword } from "./src/InviteLogin";
 import { SupabaseAuth, SupabaseChangePassword } from "./src/SupabaseAuth";
 import { accessToken, handleAuthDeepLink, initSupabase } from "./src/supabase";
@@ -252,29 +257,18 @@ function Main() {
       });
   }, [screen, params?.id, params?.category, sort, signed]);
   async function quantity(p: Row, n: number) {
-    await run(async () => {
-      let q;
-      try {
-        q = await api("/cart/items", "PUT", {
-          productId: p.id,
-          quantity: n,
-        });
-      } catch (e) {
-        // Refused: stock or limits changed since the cart loaded. Reload it so
-        // the line shows the reason and the next − sends an accepted quantity.
-        if (e instanceof ApiError) {
-          const latest = await api("/cart").catch(() => null);
-          if (latest) {
-            setCart(latest);
-            setCoupon("");
-          }
-        }
-        throw e;
-      }
-      setCart(q);
-      setCoupon("");
-      if (n === 0) notify(`${p.name} removed from your cart`);
-    });
+    await run(() =>
+      changeQuantity({ id: p.id, name: p.name }, n, {
+        save: (body) => api("/cart/items", "PUT", body),
+        reload: () => api("/cart"),
+        refused: (e) => e instanceof ApiError,
+        show: (next) => {
+          setCart(next);
+          setCoupon("");
+        },
+        notify,
+      }),
+    );
   }
   const count = (id: string) =>
     cart.items.find((p: Row) => p.id === id)?.quantity || 0;
@@ -298,6 +292,7 @@ function Main() {
       onOpen={() => go("product", { id: p.id })}
     />
   );
+  const blockedMessage = checkoutBlockedMessage(cart.items);
   const props = { go, notify, run, busy, refresh, params };
   const activeAddress =
     addresses.find((a) => a.id === selectedAddress) ||
@@ -1183,9 +1178,9 @@ function Main() {
                         Minimum order is {money(cart.minOrder)}.
                       </T>
                     )}
-                    {cart.items.some((p: Row) => !p.available) && (
+                    {blockedMessage && (
                       <T accessibilityRole="alert" style={s.checkoutBlocked}>
-                        Update or remove the marked items to place your order.
+                        {blockedMessage}
                       </T>
                     )}
                     <Button
@@ -1199,7 +1194,7 @@ function Main() {
                         hasPendingOrder ||
                         !serviceable ||
                         cart.subtotal < cart.minOrder ||
-                        cart.items.some((p: Row) => !p.available)
+                        !!blockedMessage
                       }
                       onPress={() =>
                         void run(async () => {
