@@ -1,0 +1,90 @@
+# Build the admin console ONCE per commit and publish it to the FairDeal artefact bucket (infra/aws in
+# fairdeal-main-api-services) as bundles/admin/git-<sha>.tar.gz with its SHA-256 beside it. Both
+# objects are write-once (the publish role may only PutObject with If-None-Match), so a published
+# bundle can never be replaced. Every environment deploys that exact bundle: the admin console calls
+# the API on its own origin (/api), so the same build serves Development, Staging and Production.
+#
+# Called by pipeline-develop.yml and pipeline-main.yml after their gates pass. GitHub OIDC only:
+# fairdeal-gh-web-publish is trusted for refs/heads/main and refs/heads/develop and cannot deploy.
+name: Publish admin bundle
+on:
+  workflow_call:
+    outputs:
+      digest:
+        description: sha256:<hex> of the published bundle
+        value: ${{ jobs.publish.outputs.digest }}
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the publish role only
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-fund
+      - name: Build the admin console
+        run: npm run build
+      - name: Bundle carries no privileged credentials
+        run: python3 scripts/security/check-bundle.py admin/dist
+      - name: Package (deterministic tar) with checksum
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -C admin/dist -cf - . | gzip -n -9 > release/admin.tar.gz
+          sha256sum release/admin.tar.gz | cut -d' ' -f1 > release/admin.sha256
+          echo "bundle sha256:$(cat release/admin.sha256) ($(stat -c %s release/admin.tar.gz) bytes)"
+      - name: Artefact target (ci/aws.json)
+        id: target
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          c = json.load(open("ci/aws.json"))
+          print(f"region={c['region']}\naccount={c['account_id']}\nrole={c['roles']['publish']}\nbucket={c['artifact_bucket']}")
+          EOF
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ steps.target.outputs.role }}
+          role-session-name: fairdeal-admin-publish-${{ github.run_id }}
+          aws-region: ${{ steps.target.outputs.region }}
+          allowed-account-ids: ${{ steps.target.outputs.account }}
+      - name: Publish git-<sha> (write-once)
+        id: upload
+        env:
+          BUCKET: ${{ steps.target.outputs.bucket }}
+          REGION: ${{ steps.target.outputs.region }}
+        run: |
+          set -euo pipefail
+          key="bundles/admin/git-${GITHUB_SHA}"
+          put() { # put <file> <key>: 0 = written, 2 = already exists, 1 = error
+            local err
+            if err="$(aws s3api put-object --region "$REGION" --bucket "$BUCKET" --key "$2" --body "$1" --if-none-match '*' 2>&1 >/dev/null)"; then return 0; fi
+            if grep -q 'PreconditionFailed\|412' <<<"$err"; then return 2; fi
+            echo "$err" >&2; return 1
+          }
+          rc=0; put release/admin.tar.gz "$key.tar.gz" || rc=$?
+          case "$rc" in
+            0) put release/admin.sha256 "$key.sha256"; digest="sha256:$(cat release/admin.sha256)"; echo "published $key.tar.gz" ;;
+            2) # Already published for this commit: the published bundle stays authoritative.
+               if aws s3 cp --region "$REGION" "s3://$BUCKET/$key.sha256" release/existing.sha256 --only-show-errors 2>/dev/null; then
+                 digest="sha256:$(tr -dc 'a-f0-9' < release/existing.sha256 | head -c 64)"
+               else # an earlier run stopped between the two writes: record the stored bundle's digest
+                 aws s3 cp --region "$REGION" "s3://$BUCKET/$key.tar.gz" release/existing.tar.gz --only-show-errors
+                 sha256sum release/existing.tar.gz | cut -d' ' -f1 > release/existing.sha256
+                 put release/existing.sha256 "$key.sha256"
+                 digest="sha256:$(cat release/existing.sha256)"
+               fi
+               echo "already published: $key.tar.gz" ;;
+            *) exit 1 ;;
+          esac
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::no valid digest for $key"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          { echo "### Publish admin bundle"; echo; echo "\`$key.tar.gz\` → \`$digest\`"; } >> "$GITHUB_STEP_SUMMARY"

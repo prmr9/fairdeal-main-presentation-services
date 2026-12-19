@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "account_id": "582243614446",
+  "region": "ap-south-1",
+  "artifact_bucket": "fairdeal-artifacts-582243614446-ap-south-1",
+  "alerts_topic": "arn:aws:sns:ap-south-1:582243614446:fairdeal-alerts",
+  "endpoints": {
+    "development": "https://65.1.184.156",
+    "staging": "https://15.252.226.8",
+    "production": "https://3.7.203.63"
+  },
+  "approval_required": [
+    "staging",
+    "production"
+  ],
+  "component": "admin",
+  "document": "FairDeal-Deploy-Admin",
+  "health_path": "/release.json",
+  "roles": {
+    "publish": "arn:aws:iam::582243614446:role/fairdeal-gh-web-publish",
+    "development": "arn:aws:iam::582243614446:role/fairdeal-gh-web-development-deploy",
+    "staging": "arn:aws:iam::582243614446:role/fairdeal-gh-web-staging-deploy",
+    "production": "arn:aws:iam::582243614446:role/fairdeal-gh-web-production-deploy"
+  }
+}

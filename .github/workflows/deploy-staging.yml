@@ -1,0 +1,50 @@
+# Deploy the admin console to STAGING (FairDeal AWS host, infra/aws). See deploy-aws.yml for the controls.
+# Dispatched by the FairDeal console only. The Staging host refuses any request without a valid
+# console approval (signed, single-use, bound to this commit, artefact and deploy_id), so a manual
+# dispatch from GitHub fails at the host, is logged and alerts on-call.
+#
+# Inputs are the ones the FairDeal console sends; the run-name carries deploy_id so the console can
+# correlate its dispatch with this exact run. action=rollback restores the previous release on the
+# host (Staging and Production need a console approval for that too); action=status reads it.
+name: Deploy Staging
+run-name: Deploy Staging [${{ inputs.deploy_id }}]
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_id:
+        description: Deployment id from the FairDeal console
+        required: true
+        type: string
+      image_digest:
+        description: Artefact digest to deploy (promotion); empty = the bundle published for this commit
+        required: false
+        type: string
+        default: ""
+      approval:
+        description: FairDeal console approval token
+        required: false
+        type: string
+        default: ""
+      action:
+        description: deploy | rollback | status
+        required: false
+        type: choice
+        options: [deploy, rollback, status]
+        default: deploy
+permissions: {}
+concurrency:
+  group: deploy-admin-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-aws.yml
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    with:
+      environment: staging
+      deploy_id: ${{ inputs.deploy_id }}
+      image_digest: ${{ inputs.image_digest }}
+      approval: ${{ inputs.approval }}
+      action: ${{ inputs.action }}

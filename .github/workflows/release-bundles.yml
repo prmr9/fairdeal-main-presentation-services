@@ -3,10 +3,10 @@
 #   customer-web   - Expo web export of the customer app, built for that environment's API
 # Each bundle is checked for privileged credentials and gets SHA-256 checksums.
 #
-# There is no hosting target for these bundles yet: before the repository split, the API image
-# served the admin console from the same origin, and Jenkins (now retired) handled delivery.
-# This workflow therefore stops at "verified bundle"; it deploys nothing. Choosing the host
-# (bundle into the API image, or S3 + CloudFront) is listed in docs/DEVSECOPS.md.
+# This workflow stops at "verified bundle" and deploys nothing. The admin console itself is hosted
+# on the FairDeal AWS hosts: publish-admin.yml publishes one write-once bundle per commit and the
+# FairDeal console deploys it (deploy-*.yml, docs/HOSTING-AWS.md). The customer web export built
+# here has no hosting target yet; the Android app is built with EAS or the local scripts.
 # The Android APK is still built and signed locally (scripts/build-*-android.sh): signing keys
 # are deliberately not given to CI.
 #
@@ -106,7 +106,7 @@ jobs:
           tar -C admin/dist -czf "release/admin-console-${TARGET,,}-${GITHUB_SHA:0:12}.tgz" .
           tar -C mobile/dist -czf "release/customer-web-${TARGET,,}-${GITHUB_SHA:0:12}.tgz" .
           (cd release && sha256sum ./*.tgz > SHA256SUMS && cat SHA256SUMS)
-          printf "### Release bundles (%s)\n\nVerified bundles for \`%s\` are attached as artifacts. **Not deployed**: no hosting target is configured (see docs/DEVSECOPS.md).\n" "$TARGET" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf "### Release bundles (%s)\n\nVerified bundles for \`%s\` are attached as artifacts. These artifacts are not deployed; the admin console is released through publish-admin.yml and the FairDeal console (docs/HOSTING-AWS.md).\n" "$TARGET" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundles-${{ inputs.environment }}-${{ github.sha }}

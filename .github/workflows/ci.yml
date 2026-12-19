@@ -1,10 +1,10 @@
 # Typecheck (admin + customer app), build the admin console, run tests, audit dependencies and
 # prove the built bundle carries no privileged credentials. `gates` is the single aggregate check.
-# Runs on every pushed branch except main; pipeline-main.yml calls it for main.
+# Runs on every pushed branch except main and develop; pipeline-main.yml / pipeline-develop.yml call it.
 name: CI
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, develop]
   workflow_call:
   workflow_dispatch:
 permissions: {}
