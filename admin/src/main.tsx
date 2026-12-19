@@ -25,7 +25,20 @@ import {
   RefreshCw,
   CircleCheck,
   CircleDot,
+  CircleAlert,
 } from "./symbols";
+import {
+  money,
+  label,
+  date,
+  columnsFor,
+  cellText,
+  customerName,
+  MONEY_COLUMNS,
+  filterRows,
+  listState,
+  countText,
+} from "./listSearch";
 import {
   deriveNotifications,
   visibleNotifications,
@@ -86,25 +99,6 @@ type Field = {
   options?: string[];
   required?: boolean;
 };
-const money = (n: number = 0) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(n / 100);
-const label = (s: string) =>
-  s
-    .replace(/([A-Z])/g, " $1")
-    .replace(/[-_]/g, " ")
-    .replace(/^./, (c) => c.toUpperCase());
-const date = (s: string) =>
-  s
-    ? new Date(s).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "—";
 const fields: Record<string, Field[]> = {
   products: [
     { key: "name" },
@@ -269,6 +263,9 @@ function App() {
     [customers, setCustomers] = useState<Row[]>([]),
     [search, setSearch] = useState(""),
     [loading, setLoading] = useState(false),
+    // KIRA-52: true only when the latest page load failed. Never derived from
+    // `error`, which run() also sets and clears for saves.
+    [loadFailed, setLoadFailed] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [edit, setEdit] = useState<Row | null>(null),
@@ -282,6 +279,9 @@ function App() {
     [notifications, setNotifications] = useState<Notification[]>([]),
     [notifOpen, setNotifOpen] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // KIRA-52: each load() takes an id; only the latest may write its results.
+  const requestId = useRef(0);
   // Supabase Auth (identity provider) when the API advertises it.
   const authCfg = useMemo<AuthConfig | null>(
     () =>
@@ -355,7 +355,10 @@ function App() {
     return j.data;
   }
   async function load() {
+    const id = ++requestId.current;
+    const latest = () => id === requestId.current;
     setLoading(true);
+    setLoadFailed(false);
     setError("");
     try {
       const [d, c, u, readiness, accounts, customerInvites] = await Promise.all(
@@ -368,6 +371,7 @@ function App() {
           api("/admin/invites"),
         ],
       );
+      if (!latest()) return;
       setData(d);
       setCategories(c);
       setCustomers(u);
@@ -375,9 +379,11 @@ function App() {
       setStaff(accounts);
       setInvites(customerInvites);
     } catch (e) {
+      if (!latest()) return;
       setError((e as Error).message);
+      setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (latest()) setLoading(false);
     }
   }
   useEffect(() => {
@@ -446,8 +452,13 @@ function App() {
     setSearch("");
     setDetail(null);
     setEdit(null);
-    setData(null);
     setNotice("");
+    // Re-selecting the current page does not rerun the [page, token] load
+    // effect, so keep its data rather than leaving the screen blank.
+    if (p !== page) {
+      setData(null);
+      setLoadFailed(false);
+    }
   };
   const save = () =>
     run(async () => {
@@ -627,29 +638,28 @@ function App() {
         </form>
       </div>
     );
-  const rows: Row[] = Array.isArray(data)
-    ? data.filter((r) =>
-        JSON.stringify(r).toLowerCase().includes(search.toLowerCase()),
-      )
-    : [];
+  // KIRA-52: search what is on screen plus the record's values, never its
+  // field names (see listSearch.ts).
+  const allRows: Row[] = Array.isArray(data) ? data : [];
+  const rows: Row[] = filterRows(page, allRows, search, {
+    customers,
+    categories,
+  });
+  const isList = page !== "dashboard" && page !== "settings";
+  const pageName = menu.find((x) => x[0] === page)?.[1] || label(page);
+  const noun = pageName.toLowerCase();
+  const state = listState({
+    loading,
+    loadFailed,
+    hasData: data != null,
+    total: isList ? allRows.length : 1,
+    shown: isList ? rows.length : 1,
+  });
+  const count = countText(rows.length, allRows.length, noun, search);
   function table(items: Row[], kind = page) {
-    const cols: Record<string, string[]> = {
-      products: ["name", "categoryId", "price", "stock", "active"],
-      categories: ["name", "sort", "active"],
-      orders: ["id", "customer", "total", "status", "createdAt"],
-      customers: ["name", "phone", "orderCount", "walletBalance", "active"],
-      coupons: ["code", "title", "type", "expires", "active"],
-      banners: ["title", "subtitle", "sort", "active"],
-      wallet: ["customer", "amount", "reason", "createdAt"],
-      tickets: ["subject", "customer", "status", "createdAt"],
-      "product-requests": ["name", "quantity", "customer", "status"],
-      warehouses: ["name", "address", "pincode", "active"],
-      pages: ["title", "id"],
-      verifications: ["businessName", "customer", "status", "createdAt"],
-      referrals: ["customer", "referrerId", "status", "reward"],
-      audit: ["action", "entityId", "actorId", "createdAt"],
-    };
-    const columns = cols[kind] || ["id"];
+    const columns = columnsFor(kind);
+    const lookups = { customers, categories };
+    const text = (c: string, row: Row) => cellText(kind, c, row, lookups);
     return (
       <div className="table-wrap">
         <table>
@@ -666,19 +676,13 @@ function App() {
               <tr key={row.id}>
                 {columns.map((c, i) => (
                   <td key={c}>
-                    {[
-                      "price",
-                      "total",
-                      "amount",
-                      "walletBalance",
-                      "reward",
-                    ].includes(c) ? (
-                      <strong>{money(row[c])}</strong>
+                    {MONEY_COLUMNS.includes(c) ? (
+                      <strong>{text(c, row)}</strong>
                     ) : c === "createdAt" ? (
-                      date(row[c])
+                      text(c, row)
                     ) : c === "active" ? (
                       <span className={"badge " + (row[c] ? "green" : "gray")}>
-                        {row[c] ? "Active" : "Inactive"}
+                        {text(c, row)}
                       </span>
                     ) : c === "status" ? (
                       <span
@@ -691,13 +695,12 @@ function App() {
                               : "blue")
                         }
                       >
-                        {label(row[c])}
+                        {text(c, row)}
                       </span>
                     ) : c === "categoryId" ? (
-                      categories.find((x) => x.id === row[c])?.name
+                      text(c, row)
                     ) : c === "customer" ? (
-                      customers.find((x) => x.id === row.userId)?.name ||
-                      row.userId
+                      customerName(row, customers)
                     ) : i === 0 ? (
                       <div className="cell-name">
                         {row.icon && (
@@ -722,7 +725,7 @@ function App() {
                         </div>
                       </div>
                     ) : (
-                      String(row[c] ?? "—")
+                      text(c, row)
                     )}
                   </td>
                 ))}
@@ -757,13 +760,16 @@ function App() {
             ))}
           </tbody>
         </table>
-        {!items.length && (
-          <div className="empty">
-            <Package size={30} />
-            <h3>No {label(kind).toLowerCase()} yet</h3>
-            <p>New activity will appear here.</p>
-          </div>
-        )}
+      </div>
+    );
+  }
+  // KIRA-52: "No … yet" only when the list really is empty.
+  function emptyMessage(kind: string) {
+    return (
+      <div className="empty">
+        <Package size={30} />
+        <h3>No {label(kind).toLowerCase()} yet</h3>
+        <p>New activity will appear here.</p>
       </div>
     );
   }
@@ -1420,8 +1426,31 @@ function App() {
               {notice}
             </div>
           )}
-          {loading ? (
+          {/* KIRA-52: screen readers hear the list count; kept outside the
+              loading conditional so the live region persists. */}
+          <div className="sr-only" role="status" aria-live="polite">
+            {isList &&
+            (state === "rows" || state === "no-matches" || state === "empty")
+              ? count
+              : ""}
+          </div>
+          {state === "loading" ? (
             <div className="loading">Loading your workspace…</div>
+          ) : state === "failed" ? (
+            <section className="panel">
+              <div className="empty">
+                <CircleAlert size={30} />
+                <h3>Couldn't load {noun}</h3>
+                <p>Check your connection, then try again.</p>
+                <button
+                  type="button"
+                  className="secondary empty-action"
+                  onClick={() => void load()}
+                >
+                  <RefreshCw size={16} /> Try again
+                </button>
+              </div>
+            </section>
           ) : page === "dashboard" && data ? (
             <>
               <div className="stats">
@@ -1535,7 +1564,9 @@ function App() {
                     View all orders <ArrowUpRight size={15} />
                   </button>
                 </div>
-                {table(data.recentOrders, "orders")}
+                {data.recentOrders?.length
+                  ? table(data.recentOrders, "orders")
+                  : emptyMessage("orders")}
               </section>
             </>
           ) : page === "settings" && data ? (
@@ -1543,13 +1574,11 @@ function App() {
           ) : (
             <section className="panel">
               <div className="panel-title">
-                <h3>
-                  {rows.length}{" "}
-                  {menu.find((x) => x[0] === page)?.[1].toLowerCase()}
-                </h3>
+                <h3>{count}</h3>
                 <div className="search">
                   <Search size={17} />
                   <input
+                    ref={searchRef}
                     aria-label="Search records"
                     placeholder="Search records…"
                     value={search}
@@ -1557,7 +1586,29 @@ function App() {
                   />
                 </div>
               </div>
-              {table(rows)}
+              {state === "empty" ? (
+                emptyMessage(page)
+              ) : state === "no-matches" ? (
+                <div className="empty">
+                  <Search size={30} />
+                  <h3>No matches for '{search.trim()}'</h3>
+                  <p>
+                    Try a name, status, date or amount as shown in the list.
+                  </p>
+                  <button
+                    type="button"
+                    className="secondary empty-action"
+                    onClick={() => {
+                      setSearch("");
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    <X size={16} /> Clear search
+                  </button>
+                </div>
+              ) : (
+                table(rows)
+              )}
             </section>
           )}
           <footer>
