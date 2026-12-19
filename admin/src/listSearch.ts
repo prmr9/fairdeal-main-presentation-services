@@ -96,28 +96,27 @@ export function valueTexts(value: unknown): string[] {
   return [];
 }
 
-/** Every searchable text of a row, kept separate so a query cannot span two cells. */
-export function rowTexts(kind: string, row: Row, lookups: Lookups): string[] {
-  return [
-    ...columnsFor(kind).map((c) => cellText(kind, c, row, lookups)),
-    ...valueTexts(row),
-  ];
-}
+/** The texts table() displays for a row, one entry per column. */
+export const rowCells = (kind: string, row: Row, lookups: Lookups): string[] =>
+  columnsFor(kind).map((c) => cellText(kind, c, row, lookups));
 
 /** Lower-case, collapse whitespace runs (incl. NBSP from Intl) and trim. */
 export const normalise = (s: string) =>
   s.toLowerCase().replace(/\s+/g, " ").trim();
 
+/**
+ * Rows matching the query in a displayed text (from `cells`) or a record value.
+ * Each text is tested separately so a query cannot span two cells.
+ */
 export function filterRows(
-  kind: string,
   rows: Row[],
   query: string,
-  lookups: Lookups,
+  cells: (row: Row) => string[],
 ): Row[] {
   const q = normalise(query);
   if (!q) return rows;
   return rows.filter((row) =>
-    rowTexts(kind, row, lookups).some((t) => {
+    [...cells(row), ...valueTexts(row)].some((t) => {
       const text = normalise(t);
       // 'active' is a substring of 'inactive'; match the badge from its start.
       if (text === "active" || text === "inactive") return text.startsWith(q);
@@ -126,21 +125,21 @@ export function filterRows(
   );
 }
 
+/** `loaded` = the page has data from a successful load; a refresh keeps it on screen. */
 export function listState({
   loading,
-  loadFailed,
-  hasData,
+  failed,
+  loaded,
   total,
   shown,
 }: {
   loading: boolean;
-  loadFailed: boolean;
-  hasData: boolean;
+  failed: boolean;
+  loaded: boolean;
   total: number;
   shown: number;
 }): ListState {
-  if (loading) return "loading";
-  if (!hasData) return loadFailed ? "failed" : "loading";
+  if (!loaded) return failed && !loading ? "failed" : "loading";
   if (total === 0) return "empty";
   if (shown === 0) return "no-matches";
   return "rows";

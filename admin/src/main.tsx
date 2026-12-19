@@ -33,6 +33,7 @@ import {
   date,
   columnsFor,
   cellText,
+  rowCells,
   customerName,
   MONEY_COLUMNS,
   filterRows,
@@ -282,6 +283,10 @@ function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   // KIRA-52: each load() takes an id; only the latest may write its results.
   const requestId = useRef(0);
+  // The page on screen, so a save that finishes after navigation cannot reload
+  // the page it started on over the new one.
+  const pageRef = useRef(page);
+  pageRef.current = page;
   // Supabase Auth (identity provider) when the API advertises it.
   const authCfg = useMemo<AuthConfig | null>(
     () =>
@@ -355,6 +360,7 @@ function App() {
     return j.data;
   }
   async function load() {
+    if (page !== pageRef.current) return;
     const id = ++requestId.current;
     const latest = () => id === requestId.current;
     setLoading(true);
@@ -641,17 +647,16 @@ function App() {
   // KIRA-52: search what is on screen plus the record's values, never its
   // field names (see listSearch.ts).
   const allRows: Row[] = Array.isArray(data) ? data : [];
-  const rows: Row[] = filterRows(page, allRows, search, {
-    customers,
-    categories,
-  });
+  const rows: Row[] = filterRows(allRows, search, (row) =>
+    rowCells(page, row, { customers, categories }),
+  );
   const isList = page !== "dashboard" && page !== "settings";
   const pageName = menu.find((x) => x[0] === page)?.[1] || label(page);
   const noun = pageName.toLowerCase();
   const state = listState({
     loading,
-    loadFailed,
-    hasData: data != null,
+    failed: loadFailed,
+    loaded: data != null,
     total: isList ? allRows.length : 1,
     shown: isList ? rows.length : 1,
   });
