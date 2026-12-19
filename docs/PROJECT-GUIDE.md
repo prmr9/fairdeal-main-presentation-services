@@ -388,6 +388,7 @@ The client does not submit an authoritative product price. Backend prices decide
 - **ADD** sends the product's minimum quantity.
 - **−** at the minimum removes the line. Above the cap (the lower of the maximum and the stock) it drops to the cap, so 12 in the cart with 5 in stock becomes 5. If the product is sold out, no longer sold, or has less stock than its minimum, − removes the line.
 - **+** is disabled at the cap. − and Remove still work.
+- **If the API refuses a change** because stock or limits moved while the cart was open, the app shows the error and reloads the cart, so the line gives its reason and the next − works.
 - **An unavailable line gives its specific reason**, such as "Only 5 available", "Sold out" or "No longer sold".
 - **Above Place order**, "Update or remove the marked items to place your order." appears while any line is unavailable. The server's `available` flag decides what blocks checkout; the helper only explains it. The address and minimum-order rules still apply.
 

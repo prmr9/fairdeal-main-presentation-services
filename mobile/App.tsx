@@ -16,6 +16,7 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
   api,
+  ApiError,
   productionBuild,
   placeOrder,
   pendingCheckout,
@@ -252,10 +253,24 @@ function Main() {
   }, [screen, params?.id, params?.category, sort, signed]);
   async function quantity(p: Row, n: number) {
     await run(async () => {
-      const q = await api("/cart/items", "PUT", {
-        productId: p.id,
-        quantity: n,
-      });
+      let q;
+      try {
+        q = await api("/cart/items", "PUT", {
+          productId: p.id,
+          quantity: n,
+        });
+      } catch (e) {
+        // Refused: stock or limits changed since the cart loaded. Reload it so
+        // the line shows the reason and the next − sends an accepted quantity.
+        if (e instanceof ApiError) {
+          const latest = await api("/cart").catch(() => null);
+          if (latest) {
+            setCart(latest);
+            setCoupon("");
+          }
+        }
+        throw e;
+      }
       setCart(q);
       setCoupon("");
       if (n === 0) notify(`${p.name} removed from your cart`);
