@@ -81,7 +81,7 @@ docs/                   project guide, parity report, API notes
 
 ## Building for production
 
-CI/CD runs on GitHub Actions. `release-bundles.yml` builds verified, checksummed admin and customer-web bundles per environment (Development, Staging, Production); a hosting target is still to be chosen ([docs/DEVSECOPS.md](docs/DEVSECOPS.md)).
+CI/CD runs on GitHub Actions. The admin console runs on AWS: `develop` deploys to Development, and Staging and Production are released only from the FairDeal console ([docs/HOSTING-AWS.md](docs/HOSTING-AWS.md)). The checks are described in [docs/DEVSECOPS.md](docs/DEVSECOPS.md).
 
 - **Admin**: `npm run build`, then host `admin/dist` on HTTPS behind the same origin as the API (`/api`), or let the API serve it with `ADMIN_DIST=/path/to/admin/dist`. Add the production URL to the Supabase redirect allowlist.
 - **Android**: install Java 17 and Android SDK 36, then run `npm run android:apk` (output `dist/Kirana-Quick-Demo.apk`). Signed pilot and production builds use `scripts/build-pilot-android.sh` / `scripts/build-customer-android.sh` with `EXPO_PUBLIC_API_URL` set to the HTTPS API. Full notes are in [docs/PROJECT-GUIDE.md](docs/PROJECT-GUIDE.md).

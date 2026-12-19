@@ -10,18 +10,18 @@ Companion documents:
 
 **GitHub Actions is the only CI/CD system.** Jenkins is retired.
 
-## 1. Status at a glance (18 December 2026)
+## 1. Status at a glance (19 December 2026)
 
 | Area | Status |
 | --- | --- |
-| Workflows, scanner scripts, bundle checker, configuration | **Written, not committed** |
+| Workflows, scanners and bundle checker | **Running on GitHub** for every PR and for pushes to `main` and `develop` |
 | Scanners, run locally with pinned versions | **Run, with results** (section 6) |
 | Negative tests: secret key in a bundle, `EXPO_PUBLIC_*` secret, token in `localStorage` | **Blocked or flagged as intended** |
-| Workflows on GitHub | **Not run yet** |
 | SonarQube Cloud | **Configured, not run** (needs `SONAR_TOKEN`) |
 | GitHub Environments Development, Staging, Production | **Created** |
 | Dependabot alerts and security updates | **Enabled** |
-| Hosting of the admin console and customer web build | **None yet.** Bundles are built and checked, but not deployed |
+| Hosting of the admin console | **On AWS**, released from the FairDeal console ([HOSTING-AWS.md](HOSTING-AWS.md)) |
+| Hosting of the customer web build | **None.** It is built and checked, but not deployed |
 | Android APK/AAB | Built and signed **locally** (`scripts/build-*-android.sh`); not in CI, because the upload key must not leave the release machine |
 
 ## 2. Frontend-specific risks and controls
@@ -49,17 +49,21 @@ Companion documents:
 | `workflow-security.yml` | PR (workflow changes), call, Thursday | actionlint + zizmor |
 | `sbom.yml` | Call, Friday, manual | CycloneDX for `admin-console` and `customer-app`, SPDX copies, Grype |
 | `dast.yml` | Saturday, manual | Passive ZAP baseline of the Staging admin and customer-web URLs. Reports **NOT RUN** when they are unset. Refuses production origins |
-| `pipeline-main.yml` | Push to `main` | All gates, then `security-gate`, then Development bundles |
+| `pipeline-main.yml` | Push to `main` | All gates, then `security-gate`, then publish the admin bundle. No deployment |
+| `pipeline-develop.yml` | Push to `develop` | Gates, publish the admin bundle, deploy to Development |
+| `publish-admin.yml` | Call | One write-once admin bundle per commit |
+| `deploy-*.yml`, `deploy-aws.yml` | FairDeal console, `pipeline-develop` | Install a published bundle on one environment's host |
 | `release-bundles.yml` | Call, manual | Environment bundles: build → `check-bundle` → `.tgz` + `SHA256SUMS` artifact. Production needs the `PRODUCTION_DEPLOYERS` allowlist and the typed `RELEASE <sha>` |
 
 ```mermaid
 flowchart LR
   PR[Pull request] --> Q[Sonar] & S[Semgrep] & T[TruffleHog] & O[OSV] & W[actionlint/zizmor]
-  M[Push to main] --> P[pipeline-main] --> G{security-gate}
+  D[Push to develop] --> DG{develop-gate} -- pass --> P1[publish-admin] --> DEV[(Development)]
+  M[Push to main] --> G{security-gate} -- pass --> P2[publish-admin]
   G -- fail --> X[Stop]
-  G -- pass --> DB[Development bundles, checked]
-  MAN[Manual: Staging / Production] --> RB[release-bundles] --> CK[check-bundle + checksums] --> ART[Artifact<br/>14 days, Production 90]
-  ART -. once a host exists .-> HOST[Deploy step: not built yet]
+  P2 -.-> CON[FairDeal console] -- signed approval --> ST[(Staging)]
+  CON -- quorum + signed approval --> PROD[(Production)]
+  MAN[Manual] --> RB[release-bundles] --> ART[Checked bundles as artifacts, not deployed]
 ```
 
 ## 4. Gate policy
@@ -124,10 +128,8 @@ Actions minutes for this repository are estimated at 300 to 500 a month. The API
 ## 7. Manual actions
 
 1. Set up SonarQube Cloud and add `SONAR_TOKEN`.
-2. Commit, push on a branch and open a PR. Confirm that every workflow runs green on GitHub.
-3. **Choose hosting for the admin console** (the API repository's `docs/DEVSECOPS.md`, section 11, lists the options). Then add a deploy job after `check-bundle` in `release-bundles.yml`.
-4. Set `CUSTOMER_API_URL` in the Staging and Production environments, and `STAGING_ADMIN_URL` and `STAGING_CUSTOMER_WEB_URL` once Staging is hosted.
-5. Add the Staging and Production admin URLs to the matching Supabase project's redirect allowlist, and to the API's `CORS_ORIGINS` and `ADMIN_APP_URL`.
-6. Keep the Android upload keystore (`ci-output/android-signing/`) off GitHub. Back them up offline. A lost or leaked upload key needs Play Console key reset (see SECURITY.md).
+2. Set `STAGING_CUSTOMER_WEB_URL` only if a customer web build is ever hosted.
+3. Keep the Android upload keystore (`ci-output/android-signing/`) off GitHub. Back it up offline. A lost or leaked upload key needs a Play Console key reset (see SECURITY.md).
+4. Decide on a domain before the production app is published ([HOSTING-AWS.md](HOSTING-AWS.md#customer-app-expo)).
 
 No credential rotation is needed: no exposures were found.

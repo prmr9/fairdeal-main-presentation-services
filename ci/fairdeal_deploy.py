@@ -2,11 +2,11 @@
 """Run ONE FairDeal host deployment through SSM and report it (used by the deploy workflows).
 
     fairdeal_deploy.py --environment staging --deploy-id ID [--image-digest sha256:...]
-                       [--approval TOKEN] [--action deploy|rollback|status]
+                       [--approval TOKEN] [--action deploy|rollback|status] [--commit SHA]
 
 The component, SSM document and endpoints come from ci/aws.json. The commit deployed is the
 approval's git_sha when an approval is supplied (the HOST verifies the signature and every
-binding), otherwise GITHUB_SHA. Staging and production hosts refuse a deployment without a valid
+binding), otherwise --commit (Development rollbacks) or GITHUB_SHA. Staging and production hosts refuse a deployment without a valid
 FairDeal console approval; an unsigned request is still sent so that the refusal is recorded and
 alerted on the AWS side. Exits non-zero unless the host reports success. Prints no secrets: the
 runtime configuration never leaves the host.
@@ -67,6 +67,7 @@ def main() -> int:
     ap.add_argument("--image-digest", default="")
     ap.add_argument("--approval", default="")
     ap.add_argument("--action", default="deploy", choices=["deploy", "rollback", "status"])
+    ap.add_argument("--commit", default="")
     a = ap.parse_args()
     env, comp = a.environment, CFG["component"]
     deploy_id = a.deploy_id.strip()
@@ -76,7 +77,9 @@ def main() -> int:
     if digest != "none" and not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
         raise SystemExit("::error::image_digest must be sha256:<64 hex>")
     token = a.approval.strip() or "none"
-    sha = approval_commit(token) if token != "none" else os.environ["GITHUB_SHA"]
+    sha = approval_commit(token) if token != "none" else (a.commit.strip() or os.environ["GITHUB_SHA"])
+    if not re.fullmatch(r"[a-f0-9]{40}", sha):
+        raise SystemExit("::error::commit must be a full 40-character SHA")
     if env in CFG["approval_required"] and token == "none":
         print(f"::warning::{env} requires a FairDeal console approval; the host will refuse this request")
     run_url = "%s/%s/actions/runs/%s" % (os.environ.get("GITHUB_SERVER_URL", "https://github.com"),

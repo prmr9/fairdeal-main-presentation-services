@@ -5,12 +5,14 @@ The frontends hold **no server credentials in any environment**. Each one learns
 | | Development | Staging | Production |
 | --- | --- | --- | --- |
 | GitHub Environment | `Development` | `Staging` | `Production` |
-| Branches allowed | Any | `main` only | `main` only |
-| Bundles produced by | `pipeline-main` after every green `main` push | `release-bundles.yml`, manual | `release-bundles.yml`, manual with allowlist and typed `RELEASE <sha>` |
-| Admin console API | Vite proxy → `http://127.0.0.1:4100` | Same origin `/api` on the Staging host | Same origin `/api` on the Production host |
-| Customer app API (`EXPO_PUBLIC_API_URL`) | Local API (HTTP allowed) | `vars.CUSTOMER_API_URL` (HTTPS) | `vars.CUSTOMER_API_URL` (HTTPS) |
+| Admin console | https://65.1.184.156 | https://15.252.226.8 | https://3.7.203.63 |
+| Deployed from | `develop`, automatically | `main`, through the FairDeal console | `main`, through the FairDeal console |
+| Extra bundles (not deployed) | `pipeline-main` after every green `main` push | `release-bundles.yml`, manual | `release-bundles.yml`, manual with allowlist and typed `RELEASE <sha>` |
+| Admin console API | Same origin `/api`. Locally, a Vite proxy to `http://127.0.0.1:4100` | Same origin `/api` | Same origin `/api` |
+| Customer web bundle API | Local API (HTTP allowed) | `vars.CUSTOMER_API_URL` (HTTPS) | `vars.CUSTOMER_API_URL` (HTTPS) |
+| Customer app profile (`mobile/eas.json`) | `development` | `staging` | `production` |
 | `EXPO_PUBLIC_APP_ENV` | unset (demo) | `pilot` (requires HTTPS) | `production` (requires HTTPS) |
-| Supabase project | From the local API | Staging project, through the API | Production project, through the API |
+| Supabase project | Shared non-production project, through the API | Shared non-production project, through the API | `fairdeal-production`, through the API |
 | Android build | `npm run android:apk` (demo) | `scripts/build-pilot-android.sh`, signed locally | `scripts/build-customer-android.sh`, signed locally |
 | Artifact retention | 14 days | 14 days | 90 days |
 | DAST | None | Passive ZAP baseline (weekly) | **Never** |
