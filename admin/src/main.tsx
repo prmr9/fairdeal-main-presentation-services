@@ -57,6 +57,7 @@ import {
   type RangeKey,
 } from "./salesChart";
 import AccountMenu from "./AccountMenu";
+import { demoLabel } from "./environment";
 import {
   clearSession,
   displayName,
@@ -550,7 +551,7 @@ function App() {
           )}
           {environment.demoMode && (
             <div className="demo-note">
-              LOCAL DEMO
+              {demoLabel(environment)}
               <br />
               <span>COD only · 24-hour delivery · Supabase Auth</span>
             </div>
@@ -618,7 +619,7 @@ function App() {
           </button>
           {environment.demoMode && (
             <div className="demo-note">
-              LOCAL DEMO
+              {demoLabel(environment)}
               <br />
               <span>COD only · 24-hour delivery · Demo data / OTP</span>
             </div>
