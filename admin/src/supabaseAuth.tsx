@@ -8,6 +8,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { ArrowUpRight, KeyRound, ShieldCheck } from "lucide-react";
+import { authReturnUrl } from "./environment";
 
 export type AuthConfig = {
   provider: "supabase";
@@ -15,6 +16,7 @@ export type AuthConfig = {
   publishableKey: string;
   adminRequiresMfa: boolean;
   passwordMinLength: number;
+  adminReturnUrl?: string;
 };
 
 // Invitation / recovery links land as `#access_token=…&type=invite|recovery`.
@@ -123,7 +125,7 @@ export function SupabaseLogin({ cfg }: { cfg: AuthConfig }) {
         if (error) throw error;
       } else {
         const { error } = await sb.auth.resetPasswordForEmail(f.email.trim(), {
-          redirectTo: window.location.origin + "/",
+          redirectTo: authReturnUrl(cfg, window.location.origin),
         });
         if (error) throw error;
         setNotice("If that email has an account, a password-reset link is on its way.");
