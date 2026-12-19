@@ -35,6 +35,10 @@ on:
       action:
         type: string
         default: deploy
+      commit:
+        description: Commit for a Development rollback; empty = the dispatched commit. An approval names its own commit
+        type: string
+        default: ""
     outputs:
       status:
         value: ${{ jobs.deploy.outputs.status }}
@@ -68,6 +72,7 @@ jobs:
           IMAGE_DIGEST: ${{ inputs.image_digest }}
           APPROVAL: ${{ inputs.approval }}
           ACTION: ${{ inputs.action }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
         run: |
           python3 - <<'EOF'
           import base64, json, os, re, sys
@@ -79,7 +84,10 @@ jobs:
           if not re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", did): fail("deploy_id must match ^[A-Za-z0-9._:-]{1,64}$")
           if digest and not re.fullmatch(r"sha256:[a-f0-9]{64}", digest): fail("image_digest must be sha256:<64 hex>")
           if action not in ("deploy", "rollback", "status"): fail(f"unknown action {action!r}")
-          commit = os.environ["GITHUB_SHA"]
+          requested = os.environ["REQUESTED_COMMIT"].strip()
+          if requested and env in cfg["approval_required"]: fail(f"{env} takes its commit from the console approval")
+          if requested and not re.fullmatch(r"[a-f0-9]{40}", requested): fail("commit must be a full 40-character SHA")
+          commit = requested or os.environ["GITHUB_SHA"]
           if approval:
               if not re.fullmatch(r"[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", approval) or len(approval) > 1000:
                   fail("the approval is malformed")
@@ -130,6 +138,7 @@ jobs:
           IMAGE_DIGEST: ${{ inputs.image_digest }}
           APPROVAL: ${{ inputs.approval }}
           ACTION: ${{ inputs.action }}
+          COMMIT: ${{ steps.req.outputs.commit }}
         run: |
           python3 ci/fairdeal_deploy.py --environment "$ENVIRONMENT" --deploy-id "$DEPLOY_ID" \
-            --image-digest "$IMAGE_DIGEST" --approval "$APPROVAL" --action "$ACTION"
+            --image-digest "$IMAGE_DIGEST" --approval "$APPROVAL" --action "$ACTION" --commit "$COMMIT"

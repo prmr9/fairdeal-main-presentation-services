@@ -30,6 +30,11 @@ on:
         type: choice
         options: [deploy, rollback, status]
         default: deploy
+      commit:
+        description: Commit to deploy, for a rollback; empty = the head of the chosen branch
+        required: false
+        type: string
+        default: ""
 permissions: {}
 concurrency:
   group: deploy-admin-development
@@ -47,3 +52,4 @@ jobs:
       image_digest: ${{ inputs.image_digest }}
       approval: ${{ inputs.approval }}
       action: ${{ inputs.action }}
+      commit: ${{ inputs.commit }}
