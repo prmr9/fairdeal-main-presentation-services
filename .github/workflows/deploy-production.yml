@@ -1,6 +1,6 @@
 # Deploy the admin console to PRODUCTION (FairDeal AWS host, infra/aws). See deploy-aws.yml for the controls.
-# Dispatched by the FairDeal console only, after its production promotion quorum (org admin + team
-# admin) has signed the exact artefact Staging verified. The Production host refuses any request
+# Dispatched by the FairDeal console only, after the FairDeal team admin has signed the exact
+# artefact Staging verified and confirmed the promotion. The Production host refuses any request
 # without that console approval. The bundle is never rebuilt. No DAST runs against production.
 #
 # Inputs are the ones the FairDeal console sends; the run-name carries deploy_id so the console can

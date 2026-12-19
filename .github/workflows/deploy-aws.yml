@@ -4,7 +4,7 @@
 #
 # WHO DECIDES. The FairDeal console is the control plane for Staging and Production: it dispatches
 # deploy-staging.yml / deploy-production.yml with a short-lived, single-use approval that it signs
-# (Ed25519) only after its own gate passed (release authorisation, promotion quorum). The HOST
+# (Ed25519) only after its own gate passed (release authorisation, production sign-off). The HOST
 # verifies that signature and every binding (environment, component, action, commit, artefact,
 # deploy_id, expiry, replay) before touching anything. A hand-run dispatch, a branch push or a
 # stolen deploy role therefore cannot ship to Staging or Production: the host refuses it, records
