@@ -57,7 +57,7 @@ Auth redirect URLs (`http://127.0.0.1:5173`, `http://localhost:8081`, `kiranaqui
 | --- | --- |
 | `npm run dev` | Admin + customer web dev servers |
 | `npm run typecheck` | TypeScript checks for both apps |
-| `npm test` | Admin unit tests (account menu, settings, notifications, design tokens, charts) |
+| `npm test` | Admin unit tests (account menu, settings, notifications, design tokens, charts) and customer-app unit tests (cart quantity rules) |
 | `npm run build` | Production admin bundle → `admin/dist` |
 | `npm run android:apk` | Build the Android APK (see below) |
 

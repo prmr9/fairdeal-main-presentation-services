@@ -10,7 +10,7 @@
     "admin": "npm run dev -w admin",
     "mobile": "npm run start -w mobile",
     "web": "npm run web -w mobile",
-    "test": "npm run test -w admin",
+    "test": "npm run test -w admin && npm run test -w mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build -w admin",
     "format": "prettier --write \"{mobile,admin,scripts}/**/*.{ts,tsx,css,json,js}\"",

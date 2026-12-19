@@ -55,13 +55,10 @@ import {
   Notifications,
   confirmAction,
 } from "./src/screens";
+import { cartLineMessage, type QuantityLimits } from "./src/cartQuantity";
 import { InviteLogin, ChangeCustomerPassword } from "./src/InviteLogin";
 import { SupabaseAuth, SupabaseChangePassword } from "./src/SupabaseAuth";
-import {
-  accessToken,
-  handleAuthDeepLink,
-  initSupabase,
-} from "./src/supabase";
+import { accessToken, handleAuthDeepLink, initSupabase } from "./src/supabase";
 type Route = { screen: string; params?: any };
 export default function App() {
   return (
@@ -256,20 +253,31 @@ function Main() {
     await run(async () => {
       const q = await api("/cart/items", "PUT", {
         productId: p.id,
-        quantity: n === 1 ? p.minQty : n,
+        quantity: n,
       });
       setCart(q);
       setCoupon("");
+      if (n === 0) notify(`${p.name} removed from your cart`);
     });
   }
   const count = (id: string) =>
     cart.items.find((p: Row) => p.id === id)?.quantity || 0;
+  // Cart lines carry fresher stock and limits than catalog rows.
+  const limitsOf = (r: Row): QuantityLimits => ({
+    stock: r.stock,
+    minQty: r.minQty,
+    maxQty: r.maxQty,
+    active: r.active,
+  });
+  const limitsFor = (p: Row): QuantityLimits =>
+    limitsOf(cart.items.find((c: Row) => c.id === p.id) || p);
   const card = (p: Row) => (
     <ProductCard
       key={p.id}
       p={p}
       count={count(p.id)}
-      disabled={busy || p.stock === 0}
+      limits={limitsFor(p)}
+      disabled={busy}
       onChange={(n: number) => void quantity(p, n)}
       onOpen={() => go("product", { id: p.id })}
     />
@@ -425,7 +433,11 @@ function Main() {
                 Wholesale Platform
               </T>
               <T style={{ fontSize: 19, marginTop: 22, marginBottom: 20 }}>
-                {recovery ? "Set a new password" : challenge ? "Verify your mobile number" : "Log in or Sign up"}
+                {recovery
+                  ? "Set a new password"
+                  : challenge
+                    ? "Verify your mobile number"
+                    : "Log in or Sign up"}
               </T>
               {config.authMode === "supabase" ? (
                 <SupabaseAuth
@@ -969,8 +981,9 @@ function Main() {
                       </View>
                       <View style={{ width: 116 }}>
                         <Quantity
-                          disabled={busy || product.stock === 0}
+                          disabled={busy}
                           count={count(product.id)}
+                          limits={limitsFor(product)}
                           onChange={(n) => void quantity(product, n)}
                         />
                       </View>
@@ -1033,34 +1046,80 @@ function Main() {
                           : `Add ${money(cart.freeDeliveryAbove - cart.subtotal)} more for free delivery`}
                       </T>
                     </View>
-                    {cart.items.map((p: Row) => (
-                      <View key={p.id} style={[u.card, u.row]}>
-                        <View style={{ width: 80 }}>
-                          <Art p={p} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <T style={{ fontSize: 12, lineHeight: 18 }}>
-                            {p.name}
-                          </T>
-                          <T style={[u.muted, { marginTop: 6 }]}>{p.unit}</T>
-                          <T bold style={{ marginVertical: 10 }}>
-                            {money(p.price)}
-                          </T>
-                          {!p.available && (
-                            <T style={{ color: "#b43d4a", fontSize: 10 }}>
-                              Stock changed — update quantity
+                    {cart.items.map((p: Row) => {
+                      const lineMessage = cartLineMessage(
+                        p.available,
+                        p.quantity,
+                        limitsOf(p),
+                      );
+                      return (
+                        <View key={p.id} style={[u.card, u.row]}>
+                          <View style={{ width: 80 }}>
+                            <Art p={p} />
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <T style={{ fontSize: 12, lineHeight: 18 }}>
+                              {p.name}
                             </T>
-                          )}
-                          <View style={{ width: 108 }}>
-                            <Quantity
-                              count={p.quantity}
-                              disabled={busy}
-                              onChange={(n) => void quantity(p, n)}
-                            />
+                            <T style={[u.muted, { marginTop: 6 }]}>{p.unit}</T>
+                            <T bold style={{ marginVertical: 10 }}>
+                              {money(p.price)}
+                            </T>
+                            {lineMessage && (
+                              <T
+                                accessibilityRole="alert"
+                                style={{
+                                  color: "#b43d4a",
+                                  fontSize: 11,
+                                  marginBottom: 8,
+                                }}
+                              >
+                                {lineMessage}
+                              </T>
+                            )}
+                            <View
+                              style={{
+                                flexDirection: "row",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                                gap: 8,
+                              }}
+                            >
+                              <View style={{ width: 108 }}>
+                                <Quantity
+                                  count={p.quantity}
+                                  limits={limitsOf(p)}
+                                  disabled={busy}
+                                  onChange={(n) => void quantity(p, n)}
+                                />
+                              </View>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Remove ${p.name} from cart`}
+                                accessibilityState={{ disabled: busy }}
+                                disabled={busy}
+                                onPress={() => void quantity(p, 0)}
+                                style={({ pressed }) => ({
+                                  minHeight: 44,
+                                  minWidth: 44,
+                                  paddingHorizontal: 10,
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  opacity: busy ? 0.4 : pressed ? 0.6 : 1,
+                                })}
+                              >
+                                <T
+                                  bold
+                                  style={{ color: "#b43d4a", fontSize: 12 }}
+                                >
+                                  Remove
+                                </T>
+                              </Pressable>
+                            </View>
                           </View>
                         </View>
-                      </View>
-                    ))}
+                      );
+                    })}
                     <View style={u.card}>
                       <T bold style={{ marginBottom: 14 }}>
                         Apply a coupon
@@ -1201,6 +1260,14 @@ function Main() {
                     {cart.subtotal < cart.minOrder && (
                       <T style={{ color: "#ac5b20", marginBottom: 15 }}>
                         Minimum order is {money(cart.minOrder)}.
+                      </T>
+                    )}
+                    {cart.items.some((p: Row) => !p.available) && (
+                      <T
+                        accessibilityRole="alert"
+                        style={{ color: "#b43d4a", marginBottom: 15 }}
+                      >
+                        Update or remove the marked items to place your order.
                       </T>
                     )}
                     <Button
@@ -1382,7 +1449,9 @@ function Main() {
                   <SupabaseChangePassword
                     email={user?.email ?? ""}
                     onDone={() => {
-                      notify("Password changed. Other devices were signed out.");
+                      notify(
+                        "Password changed. Other devices were signed out.",
+                      );
                       back();
                     }}
                   />

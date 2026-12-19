@@ -11,6 +11,13 @@ import {
   type ViewStyle,
 } from "react-native";
 import { money, type Row } from "./api";
+import {
+  addQuantity,
+  canIncrease,
+  decreaseQuantity,
+  increaseQuantity,
+  type QuantityLimits,
+} from "./cartQuantity";
 export const C = {
   blue: "#285BA4",
   green: "#32934A",
@@ -165,22 +172,28 @@ export function Art({ p, large = false }: { p: Row; large?: boolean }) {
 }
 export function Quantity({
   count,
+  limits,
   onChange,
   disabled = false,
 }: {
   count: number;
+  limits: QuantityLimits;
   onChange: (n: number) => void;
+  /** Busy: a request is in flight. */
   disabled?: boolean;
 }) {
+  const plusDisabled = disabled || !canIncrease(count, limits);
   return (
     <View style={u.quantity}>
       {count > 0 ? (
         <>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Decrease quantity"
+            accessibilityState={{ disabled }}
             disabled={disabled}
-            onPress={() => onChange(count - 1)}
-            style={u.qtyButton}
+            onPress={() => onChange(decreaseQuantity(count, limits))}
+            style={[u.qtyButton, disabled && u.qtyDisabled]}
           >
             <T bold style={u.green}>
               −
@@ -190,10 +203,15 @@ export function Quantity({
             {count}
           </T>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Increase quantity"
-            disabled={disabled}
-            onPress={() => onChange(count + 1)}
-            style={u.qtyButton}
+            accessibilityHint={
+              plusDisabled && !disabled ? "No more available" : undefined
+            }
+            accessibilityState={{ disabled: plusDisabled }}
+            disabled={plusDisabled}
+            onPress={() => onChange(increaseQuantity(count, limits))}
+            style={[u.qtyButton, plusDisabled && u.qtyDisabled]}
           >
             <T bold style={u.green}>
               +
@@ -202,10 +220,15 @@ export function Quantity({
         </>
       ) : (
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Add to cart"
-          disabled={disabled}
-          onPress={() => onChange(1)}
-          style={{ paddingVertical: 7, width: "100%", alignItems: "center" }}
+          accessibilityState={{ disabled: plusDisabled }}
+          disabled={plusDisabled}
+          onPress={() => onChange(addQuantity(limits))}
+          style={[
+            { paddingVertical: 7, width: "100%", alignItems: "center" },
+            plusDisabled && u.qtyDisabled,
+          ]}
         >
           <T bold style={u.green}>
             ADD
@@ -215,7 +238,14 @@ export function Quantity({
     </View>
   );
 }
-export function ProductCard({ p, count, onChange, onOpen, disabled }: any) {
+export function ProductCard({
+  p,
+  count,
+  limits,
+  onChange,
+  onOpen,
+  disabled,
+}: any) {
   return (
     <View style={u.product}>
       <Pressable onPress={onOpen} accessibilityLabel={"View " + p.name}>
@@ -260,7 +290,12 @@ export function ProductCard({ p, count, onChange, onOpen, disabled }: any) {
           </T>
         </View>
       </Pressable>
-      <Quantity count={count} disabled={disabled} onChange={onChange} />
+      <Quantity
+        count={count}
+        limits={limits || p}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </View>
   );
 }
@@ -308,6 +343,7 @@ export const u = StyleSheet.create({
     backgroundColor: "#fff",
   },
   qtyButton: { paddingVertical: 5, paddingHorizontal: 13 },
+  qtyDisabled: { opacity: 0.4 },
   green: { color: C.green, fontSize: 13 },
   product: { width: 148, marginRight: 12, paddingBottom: 10 },
   productImage: {
