@@ -6,6 +6,8 @@ import {
   addQuantity,
   canIncrease,
   cartLineMessage,
+  changeQuantity,
+  checkoutBlockedMessage,
   decreaseQuantity,
   increaseQuantity,
   unavailableReason,
@@ -238,13 +240,99 @@ test("a quantity exactly at the minimum or the cap is not flagged", () => {
   );
 });
 
+test("checkout is blocked while any line is unavailable, and only then", () => {
+  const message = "Update or remove the marked items to place your order.";
+  assert.equal(checkoutBlockedMessage([]), null);
+  assert.equal(
+    checkoutBlockedMessage([{ available: true }, { available: true }]),
+    null,
+  );
+  assert.equal(
+    checkoutBlockedMessage([{ available: true }, { available: false }]),
+    message,
+  );
+  assert.equal(checkoutBlockedMessage([{ available: false }]), message);
+});
+
+// Runs changeQuantity against a fake API and records every call in order.
+const rice = { id: "p1", name: "Rice" };
+const refusal = new Error("Quantity is outside the available range");
+function fakeCart(
+  save: () => Promise<unknown>,
+  reload: () => Promise<unknown> = async () => "reloaded cart",
+) {
+  const calls: unknown[][] = [];
+  return {
+    calls,
+    deps: {
+      save: (body: { productId: string; quantity: number }) => {
+        calls.push(["save", body]);
+        return save();
+      },
+      reload: () => {
+        calls.push(["reload"]);
+        return reload();
+      },
+      refused: (e: unknown) => e === refusal,
+      show: (cart: unknown) => {
+        calls.push(["show", cart]);
+      },
+      notify: (message: string) => {
+        calls.push(["notify", message]);
+      },
+    },
+  };
+}
+
+test("removing a line sends 0, shows the new cart, then notifies once", async () => {
+  const { calls, deps } = fakeCart(async () => "saved cart");
+  await changeQuantity(rice, 0, deps);
+  assert.deepEqual(calls, [
+    ["save", { productId: "p1", quantity: 0 }],
+    ["show", "saved cart"],
+    ["notify", "Rice removed from your cart"],
+  ]);
+});
+
+test("a quantity of 1 is sent unchanged and gives no removal notice", async () => {
+  const { calls, deps } = fakeCart(async () => "saved cart");
+  await changeQuantity(rice, 1, deps);
+  assert.deepEqual(calls, [
+    ["save", { productId: "p1", quantity: 1 }],
+    ["show", "saved cart"],
+  ]);
+});
+
+test("a refused change reloads the cart, reports the error and never notifies", async () => {
+  const { calls, deps } = fakeCart(() => Promise.reject(refusal));
+  await assert.rejects(changeQuantity(rice, 0, deps), refusal);
+  assert.deepEqual(calls.slice(1), [["reload"], ["show", "reloaded cart"]]);
+});
+
+test("if the reload fails too, the original refusal is reported", async () => {
+  const { calls, deps } = fakeCart(
+    () => Promise.reject(refusal),
+    () => Promise.reject(new Error("offline")),
+  );
+  await assert.rejects(changeQuantity(rice, 11, deps), refusal);
+  assert.deepEqual(calls.slice(1), [["reload"]]);
+});
+
+test("a network failure does not reload the cart", async () => {
+  const offline = new Error("offline");
+  const { calls, deps } = fakeCart(() => Promise.reject(offline));
+  await assert.rejects(changeQuantity(rice, 0, deps), offline);
+  assert.equal(calls.length, 1);
+});
+
 test("the cart screen offers Remove and explains a blocked checkout", () => {
   const app = readFileSync(
     new URL("../App.tsx", import.meta.url),
     "utf8",
   ).replace(/\s+/g, " ");
   assert.match(app, /Remove \$\{[\w.]+\.name\} from cart/);
-  assert.ok(
-    app.includes("Update or remove the marked items to place your order."),
-  );
+  assert.match(app, /void quantity\(p, 0\)/);
+  assert.match(app, /blockedMessage = checkoutBlockedMessage\(cart\.items\)/);
+  assert.match(app, /\{blockedMessage\} <\/T>/);
+  assert.match(app, /\|\| !!blockedMessage \}/);
 });
