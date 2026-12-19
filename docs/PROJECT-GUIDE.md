@@ -164,7 +164,7 @@ The project declares Node >=22.13; its Docker recipe uses Node 24. The original 
 | `npm run mobile` | Starts Expo/Metro for mobile development |
 | `npm run android -w mobile` | Runs Expo's native Android debug build/install workflow; needs SDK and device/emulator |
 | `npm run typecheck` | Runs each workspace's TypeScript check without building an APK |
-| `npm test` | Runs API integration tests, not automated mobile/browser UI tests |
+| `npm test` | Runs the admin unit tests and the customer app's cart quantity unit tests (`npm run test -w mobile` runs only the latter), not automated mobile/browser UI tests |
 | `npm run build` | Builds the admin and compiles the API; does not build Android |
 | `npm start` | Runs compiled API JavaScript; can serve the built admin |
 | `npm run android:apk` | Builds a standalone demo APK through Gradle |
@@ -379,6 +379,17 @@ Example: a customer taps ADD for Lay’s.
 9. `setCart()` updates React state and the cart count/total rerender.
 
 The client does not submit an authoritative product price. Backend prices decide the amount. Adding something to a cart does not reserve stock, so another order can change availability before checkout.
+
+### Removing or fixing a cart line
+
+`mobile/src/cartQuantity.ts` decides the next quantity for ADD, + and −, and why a line is unavailable. Product cards, the product page and the cart all use it through `Quantity`.
+
+- **Remove** is on every cart line, including sold-out and switched-off products. It sends quantity `0` and shows "<product> removed from your cart".
+- **ADD** sends the product's minimum quantity.
+- **−** at the minimum removes the line. Above the cap (the lower of the maximum and the stock) it drops to the cap, so 12 in the cart with 5 in stock becomes 5. If the product is sold out, no longer sold, or has less stock than its minimum, − removes the line.
+- **+** is disabled at the cap. − and Remove still work.
+- **An unavailable line gives its specific reason**, such as "Only 5 available", "Sold out" or "No longer sold".
+- **Above Place order**, "Update or remove the marked items to place your order." appears while any line is unavailable. The server's `available` flag decides what blocks checkout; the helper only explains it. The address and minimum-order rules still apply.
 
 ### Quote calculation
 

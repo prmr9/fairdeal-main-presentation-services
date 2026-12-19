@@ -317,6 +317,7 @@ function Main() {
       </T>
       <Input
         label="API server address"
+        aria-label="API server address"
         value={serverUrl}
         onChangeText={setServerUrl}
         autoCapitalize="none"
@@ -471,6 +472,7 @@ function Main() {
                   </T>
                   <Input
                     label="6-digit code"
+                    aria-label="6-digit code"
                     placeholder="6-digit code"
                     value={code}
                     onChangeText={setCode}
@@ -516,6 +518,7 @@ function Main() {
                 <>
                   <Input
                     label="Mobile number"
+                    aria-label="Mobile number"
                     placeholder="Enter Mobile Number"
                     value={phone}
                     onChangeText={setPhone}
@@ -1127,6 +1130,7 @@ function Main() {
                       <View style={{ flexDirection: "row", gap: 8 }}>
                         <View style={{ flex: 1 }}>
                           <Input
+                            aria-label="Coupon code"
                             placeholder="Enter coupon code"
                             value={coupon}
                             onChangeText={setCoupon}
