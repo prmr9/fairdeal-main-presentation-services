@@ -74,3 +74,42 @@ export function cartLineMessage(
     unavailableReason(count, l) ?? "Not available right now. Remove this item."
   );
 }
+
+/** The message above Place order, or null when no line blocks checkout. */
+export function checkoutBlockedMessage(
+  items: { available: boolean }[],
+): string | null {
+  return items.some((i) => !i.available)
+    ? "Update or remove the marked items to place your order."
+    : null;
+}
+
+/**
+ * Saves a new quantity (0 removes the line) and shows the cart that results.
+ * If the API refuses it, stock or limits changed since the cart loaded, so the
+ * cart is reloaded to show the reason. The error is always passed on.
+ */
+export async function changeQuantity(
+  p: { id: string; name: string },
+  n: number,
+  deps: {
+    save: (body: { productId: string; quantity: number }) => Promise<any>;
+    reload: () => Promise<any>;
+    refused: (e: unknown) => boolean;
+    show: (cart: any) => void;
+    notify: (message: string) => void;
+  },
+): Promise<void> {
+  let cart;
+  try {
+    cart = await deps.save({ productId: p.id, quantity: n });
+  } catch (e) {
+    if (deps.refused(e)) {
+      const latest = await deps.reload().catch(() => null);
+      if (latest) deps.show(latest);
+    }
+    throw e;
+  }
+  deps.show(cart);
+  if (n === 0) deps.notify(`${p.name} removed from your cart`);
+}
