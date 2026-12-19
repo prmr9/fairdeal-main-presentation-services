@@ -363,7 +363,7 @@ function Main() {
           </Pressable>
         ) : null}
         {signed && config.demoMode && (
-          <View style={{ padding: 8, backgroundColor: "#fff0da" }}>
+          <View style={s.demoBanner}>
             <T style={s.demoBannerText}>
               Demo testing only · Use fictional details · No real fulfilment
             </T>
@@ -537,15 +537,7 @@ function Main() {
                       })
                     }
                   />
-                  <T
-                    style={{
-                      color: C.muted,
-                      fontSize: 11,
-                      textAlign: "center",
-                      marginTop: 16,
-                      lineHeight: 18,
-                    }}
-                  >
+                  <T style={s.footnote}>
                     {config.demoMode
                       ? "Demo login available for testing."
                       : "We will send a verification code to your mobile number."}
@@ -557,7 +549,7 @@ function Main() {
                   onPress={() => setServer(true)}
                   style={{ padding: 20, alignItems: "center" }}
                 >
-                  <T style={{ color: C.blue, fontSize: 12 }}>
+                  <T style={[s.smallText, tint.blue()]}>
                     Server connection settings
                   </T>
                 </Pressable>
@@ -573,9 +565,9 @@ function Main() {
                   onPress={back}
                   style={{ padding: 8 }}
                 >
-                  <T style={{ fontSize: 27 }}>‹</T>
+                  <T style={s.backGlyph}>‹</T>
                 </Pressable>
-                <T bold style={{ fontSize: 19, flex: 1 }}>
+                <T bold style={s.topbarTitle}>
                   {(
                     {
                       products: params?.name || "Products",
@@ -600,9 +592,9 @@ function Main() {
                   accessibilityLabel="Open cart"
                   onPress={() => go("cart")}
                 >
-                  <T style={{ fontSize: 19 }}>
+                  <T style={s.cartGlyph}>
                     🛒
-                    <T style={{ color: C.blue, fontSize: 11 }}>
+                    <T style={[s.caption, tint.blue()]}>
                       {cart.items.length || ""}
                     </T>
                   </T>
@@ -633,7 +625,7 @@ function Main() {
                     <Pressable onPress={() => go("addresses")}>
                       <View style={u.row}>
                         <View style={{ flex: 1 }}>
-                          <T bold style={{ color: "white", fontSize: 17 }}>
+                          <T bold style={s.headerTitle}>
                             {activeAddress
                               ? serviceable
                                 ? "Delivery within 24 hours"
@@ -641,21 +633,14 @@ function Main() {
                               : "Choose delivery address"}{" "}
                             ▾
                           </T>
-                          <T
-                            numberOfLines={1}
-                            style={{
-                              fontSize: 11,
-                              color: "#e0d4ef",
-                              marginTop: 5,
-                            }}
-                          >
+                          <T numberOfLines={1} style={s.headerSub}>
                             {activeAddress
                               ? activeAddress.line1 + ", " + activeAddress.city
                               : "Add your shop address to get started"}
                           </T>
                         </View>
                         <View style={s.round}>
-                          <T bold style={{ fontSize: 11, color: C.blue }}>
+                          <T bold style={[s.caption, tint.blue()]}>
                             COD
                           </T>
                         </View>
@@ -664,16 +649,16 @@ function Main() {
                           onPress={() => go("profile")}
                           style={s.round}
                         >
-                          <T style={{ fontSize: 18 }}>♙</T>
+                          <T style={s.profileGlyph}>♙</T>
                         </Pressable>
                       </View>
                     </Pressable>
                     <View style={s.search}>
-                      <T style={{ fontSize: 22 }}>⌕</T>
+                      <T style={s.searchGlyph}>⌕</T>
                       <TextInput
                         accessibilityLabel="Search products"
                         placeholder={'Search for "Sting"'}
-                        placeholderTextColor="#8a8690"
+                        placeholderTextColor={C.placeholder}
                         style={s.searchInput}
                         value={search}
                         onChangeText={setSearch}
@@ -681,7 +666,7 @@ function Main() {
                         returnKeyType="search"
                       />
                       <Pressable accessibilityLabel="Search" onPress={doSearch}>
-                        <T style={{ color: C.blue, fontSize: 12 }}>Search</T>
+                        <T style={[s.smallText, tint.blue()]}>Search</T>
                       </Pressable>
                     </View>
                     <Pressable
@@ -694,24 +679,14 @@ function Main() {
                       style={s.banner}
                     >
                       <View>
-                        <T
-                          bold
-                          style={{
-                            fontSize: 33,
-                            color: "#ffd949",
-                            lineHeight: 38,
-                          }}
-                        >
+                        <T bold style={s.bannerTitle}>
                           {home?.banners[0]?.title || "Snack Bazaar"}
                         </T>
-                        <T
-                          bold
-                          style={{ fontSize: 17, color: "white", marginTop: 9 }}
-                        >
+                        <T bold style={s.bannerSub}>
                           {home?.banners[0]?.subtitle || "UP TO 20% OFF"}
                         </T>
                         <View style={s.shopNow}>
-                          <T bold style={{ fontSize: 10, color: "#ffe45d" }}>
+                          <T bold style={s.bannerCta}>
                             {home?.banners[0]?.cta || "SHOP NOW"} →
                           </T>
                         </View>
@@ -733,20 +708,20 @@ function Main() {
                       style={s.service}
                       onPress={() => go("addresses")}
                     >
-                      <T bold style={{ fontSize: 13 }}>
+                      <T bold style={s.tileTitle}>
                         We don't deliver to your area
                       </T>
-                      <T style={{ fontSize: 11, marginTop: 5 }}>
+                      <T style={s.tileSub}>
                         Change your address to a supported delivery area →
                       </T>
                     </Pressable>
                   )}
                   <View style={s.sectionHeading}>
-                    <T bold style={{ fontSize: 18 }}>
+                    <T bold style={s.sectionTitle}>
                       Trending In Your Area
                     </T>
                     <Pressable onPress={() => go("products")}>
-                      <T style={{ color: C.blue, fontSize: 11 }}>See all →</T>
+                      <T style={[s.caption, tint.blue()]}>See all →</T>
                     </Pressable>
                   </View>
                   <ScrollView
@@ -757,11 +732,11 @@ function Main() {
                     {home?.trending.map(card)}
                   </ScrollView>
                   <View style={s.sectionHeading}>
-                    <T bold style={{ fontSize: 18 }}>
+                    <T bold style={s.sectionTitle}>
                       Shop by category
                     </T>
                     <Pressable onPress={() => go("categories")}>
-                      <T style={{ color: C.blue, fontSize: 11 }}>See all →</T>
+                      <T style={[s.caption, tint.blue()]}>See all →</T>
                     </Pressable>
                   </View>
                   <View style={s.categoryGrid}>
@@ -777,26 +752,17 @@ function Main() {
                         <View
                           style={[s.categoryArt, { backgroundColor: c.color }]}
                         >
-                          <T style={{ fontSize: 44 }}>{c.icon}</T>
+                          <T style={s.categoryIcon}>{c.icon}</T>
                         </View>
-                        <T
-                          style={{
-                            fontSize: 11,
-                            textAlign: "center",
-                            lineHeight: 17,
-                            marginTop: 8,
-                          }}
-                        >
-                          {c.name}
-                        </T>
+                        <T style={s.categoryLabel}>{c.name}</T>
                       </Pressable>
                     ))}
                   </View>
                   <View style={s.offerBanner}>
-                    <T bold style={{ fontSize: 20, color: C.blue }}>
+                    <T bold style={[s.promoTitle, tint.blue()]}>
                       More stock. More savings.
                     </T>
-                    <T style={{ fontSize: 12, color: C.blue, marginTop: 8 }}>
+                    <T style={[s.promoSub, tint.blue()]}>
                       Unlock wholesale prices for your everyday essentials.
                     </T>
                     <Button
@@ -815,7 +781,7 @@ function Main() {
                     style={{ padding: 20 }}
                     onPress={() => go("request")}
                   >
-                    <T bold style={{ color: C.blue, textAlign: "center" }}>
+                    <T bold style={[s.centerText, tint.blue()]}>
                       Can't find a product? Request it →
                     </T>
                   </Pressable>
@@ -833,10 +799,10 @@ function Main() {
                       });
                     }}
                   >
-                    <T bold style={{ fontSize: 21, color: "white" }}>
+                    <T bold style={s.offerTitle}>
                       MAUSAM CHAI KA,{"\n"}MAUKA BACHAT KA
                     </T>
-                    <T bold style={{ fontSize: 29, color: "#ffde24" }}>
+                    <T bold style={s.offerHighlight}>
                       25% OFF
                     </T>
                   </Pressable>
@@ -856,18 +822,9 @@ function Main() {
                             { backgroundColor: c.color, height: 115 },
                           ]}
                         >
-                          <T style={{ fontSize: 58 }}>{c.icon}</T>
+                          <T style={s.categoryIconLarge}>{c.icon}</T>
                         </View>
-                        <T
-                          style={{
-                            fontSize: 12,
-                            textAlign: "center",
-                            lineHeight: 19,
-                            marginTop: 10,
-                          }}
-                        >
-                          {c.name}
-                        </T>
+                        <T style={s.categoryLabelLarge}>{c.name}</T>
                       </Pressable>
                     ))}
                   </View>
@@ -890,7 +847,7 @@ function Main() {
                       onSubmitEditing={doSearch}
                     />
                     <Pressable onPress={doSearch}>
-                      <T style={{ color: C.blue }}>Search</T>
+                      <T style={tint.blue()}>Search</T>
                     </Pressable>
                   </View>
                   <ScrollView
@@ -911,18 +868,15 @@ function Main() {
                         key={v}
                         style={[
                           s.chip,
-                          sort === v && {
-                            borderColor: C.blue,
-                            backgroundColor: "#edf3fc",
-                          },
+                          sort === v && [s.chipActive, tint.blueBorder()],
                         ]}
                         onPress={() => setSort(v)}
                       >
                         <T
-                          style={{
-                            fontSize: 11,
-                            color: sort === v ? C.blue : C.muted,
-                          }}
+                          style={[
+                            s.caption,
+                            sort === v ? tint.blue() : s.mutedText,
+                          ]}
                         >
                           {l}
                         </T>
@@ -959,7 +913,7 @@ function Main() {
                     <View style={[u.card, { alignItems: "center" }]}>
                       <Art p={product} large />
                     </View>
-                    <T bold style={{ fontSize: 22, lineHeight: 29 }}>
+                    <T bold style={s.productTitle}>
                       {product.name}
                     </T>
                     <T style={[u.muted, { marginTop: 8 }]}>
@@ -967,19 +921,10 @@ function Main() {
                     </T>
                     <View style={[u.row, { marginVertical: 20 }]}>
                       <View>
-                        <T bold style={{ fontSize: 25 }}>
+                        <T bold style={s.productPrice}>
                           {money(product.price)}
                         </T>
-                        <T
-                          style={{
-                            fontSize: 12,
-                            color: C.muted,
-                            textDecorationLine: "line-through",
-                            marginTop: 5,
-                          }}
-                        >
-                          MRP {money(product.mrp)}
-                        </T>
+                        <T style={s.productMrp}>MRP {money(product.mrp)}</T>
                       </View>
                       <View style={{ width: 116 }}>
                         <Quantity
@@ -991,10 +936,10 @@ function Main() {
                       </View>
                     </View>
                     <T
-                      style={{
-                        fontSize: 12,
-                        color: product.stock ? C.green : "#bd454f",
-                      }}
+                      style={[
+                        s.smallText,
+                        product.stock ? tint.green() : s.alertText,
+                      ]}
                     >
                       {product.stock
                         ? "In stock · Minimum " + product.minQty + " pack(s)"
@@ -1002,15 +947,7 @@ function Main() {
                     </T>
                     <View style={u.line} />
                     <T bold>Product details</T>
-                    <T
-                      style={{
-                        lineHeight: 23,
-                        marginVertical: 14,
-                        color: C.muted,
-                      }}
-                    >
-                      {product.description}
-                    </T>
+                    <T style={s.productDescription}>{product.description}</T>
                     <Button
                       title="♡ Save for later"
                       outline
@@ -1041,8 +978,8 @@ function Main() {
               {screen === "cart" &&
                 (cart.items.length ? (
                   <View style={{ padding: 18 }}>
-                    <View style={[u.card, { backgroundColor: "#eef4fd" }]}>
-                      <T style={{ color: C.blue, fontSize: 12 }}>
+                    <View style={[u.card, s.infoCard]}>
+                      <T style={[s.smallText, tint.blue()]}>
                         {cart.subtotal >= cart.freeDeliveryAbove
                           ? "Your order qualifies for free delivery!"
                           : `Add ${money(cart.freeDeliveryAbove - cart.subtotal)} more for free delivery`}
@@ -1148,16 +1085,10 @@ function Main() {
                             })
                           }
                         >
-                          <T bold style={{ color: C.blue, fontSize: 12 }}>
+                          <T bold style={[s.smallText, tint.blue()]}>
                             {c.code} · {c.title}
                           </T>
-                          <T
-                            style={{
-                              color: C.muted,
-                              fontSize: 10,
-                              marginTop: 5,
-                            }}
-                          >
+                          <T style={s.hintText}>
                             Minimum order {money(c.minSpend)}
                           </T>
                         </Pressable>
@@ -1169,12 +1100,10 @@ function Main() {
                         <Pressable
                           onPress={() => go("addresses", { select: true })}
                         >
-                          <T style={{ color: C.blue, fontSize: 12 }}>Change</T>
+                          <T style={[s.smallText, tint.blue()]}>Change</T>
                         </Pressable>
                       </View>
-                      <T
-                        style={{ fontSize: 12, lineHeight: 22, marginTop: 12 }}
-                      >
+                      <T style={s.addressText}>
                         {activeAddress
                           ? activeAddress.name +
                             "\n" +
@@ -1186,13 +1115,7 @@ function Main() {
                           : "Add an address to continue"}
                       </T>
                       {!serviceable && (
-                        <T
-                          style={{
-                            color: "#bd4c54",
-                            fontSize: 11,
-                            marginTop: 10,
-                          }}
-                        >
+                        <T style={s.addressWarning}>
                           Choose an address in a supported delivery area.
                         </T>
                       )}
@@ -1213,9 +1136,7 @@ function Main() {
                             setPayment(v);
                           }}
                         >
-                          <T style={{ color: C.blue }}>
-                            {payment === v ? "◉" : "○"}
-                          </T>
+                          <T style={tint.blue()}>{payment === v ? "◉" : "○"}</T>
                           <T>{l}</T>
                         </Pressable>
                       ))}
@@ -1243,7 +1164,7 @@ function Main() {
                       ))}
                     </View>
                     {cart.subtotal < cart.minOrder && (
-                      <T style={{ color: "#ac5b20", marginBottom: 15 }}>
+                      <T style={s.minOrderText}>
                         Minimum order is {money(cart.minOrder)}.
                       </T>
                     )}
@@ -1288,14 +1209,7 @@ function Main() {
                         })
                       }
                     />
-                    <T
-                      style={{
-                        textAlign: "center",
-                        fontSize: 10,
-                        color: C.muted,
-                        marginTop: 12,
-                      }}
-                    >
+                    <T style={s.checkoutNote}>
                       {config.demoMode
                         ? "Sample catalog · Demo login · Cash on delivery only"
                         : "Cash on delivery · Confirm your total before ordering"}
@@ -1325,7 +1239,7 @@ function Main() {
                     />
                   )}
                   <View style={u.card}>
-                    <T bold style={{ fontSize: 23 }}>
+                    <T bold style={s.profileName}>
                       {user?.businessName || user?.name}
                     </T>
                     <T style={[u.muted, { marginTop: 8 }]}>
@@ -1340,7 +1254,7 @@ function Main() {
                       style={{ marginTop: 20 }}
                     />
                   </View>
-                  <T style={{ color: C.muted, margin: 14 }}>Your Information</T>
+                  <T style={s.menuHeading}>Your Information</T>
                   {[
                     ["♙", "Your Profile", "edit-profile"],
                     ["▢", "Your Orders", "orders"],
@@ -1356,12 +1270,10 @@ function Main() {
                       <T bold style={{ flex: 1 }}>
                         {name}
                       </T>
-                      <T style={{ color: C.muted }}>›</T>
+                      <T style={s.mutedText}>›</T>
                     </Pressable>
                   ))}
-                  <T style={{ color: C.muted, margin: 14, marginTop: 25 }}>
-                    Other Information
-                  </T>
+                  <T style={s.menuHeadingSpaced}>Other Information</T>
                   {[
                     ["✓", "Shop Verification", "verification"],
                     ["♧", "Notifications", "notifications"],
@@ -1379,7 +1291,7 @@ function Main() {
                       <T bold style={{ flex: 1 }}>
                         {name}
                       </T>
-                      <T style={{ color: C.muted }}>›</T>
+                      <T style={s.mutedText}>›</T>
                     </Pressable>
                   ))}
                   {!productionBuild && (
@@ -1409,14 +1321,7 @@ function Main() {
                     <T style={s.menuIcon}>↪</T>
                     <T bold>Logout</T>
                   </Pressable>
-                  <T
-                    style={{
-                      textAlign: "center",
-                      color: C.muted,
-                      fontSize: 11,
-                      marginTop: 30,
-                    }}
-                  >
+                  <T style={s.versionText}>
                     Kirana Quick · {config.demoMode ? "Demo" : "Customer app"}
                   </T>
                 </View>
@@ -1462,14 +1367,14 @@ function Main() {
                 "wishlist",
               ].includes(screen) && (
                 <Pressable style={s.cartBar} onPress={() => go("cart")}>
-                  <T bold style={{ color: "white", fontSize: 12 }}>
+                  <T bold style={s.cartBarText}>
                     {cart.items.reduce(
                       (n: number, p: Row) => n + p.quantity,
                       0,
                     )}{" "}
                     items · {money(cart.total)}
                   </T>
-                  <T bold style={{ color: "white", fontSize: 12 }}>
+                  <T bold style={s.cartBarText}>
                     View cart →
                   </T>
                 </Pressable>
@@ -1496,19 +1401,18 @@ function Main() {
                     }}
                   >
                     <T
-                      style={{
-                        fontSize: 25,
-                        color: screen === target ? C.blue : "#84969f",
-                      }}
+                      style={[
+                        s.tabIcon,
+                        screen === target ? tint.blue() : s.tabIdle,
+                      ]}
                     >
                       {icon}
                     </T>
                     <T
-                      style={{
-                        fontSize: 10,
-                        color: screen === target ? C.blue : "#84969f",
-                        marginTop: 5,
-                      }}
+                      style={[
+                        s.tabLabel,
+                        screen === target ? tint.blue() : s.tabIdle,
+                      ]}
                     >
                       {name}
                     </T>
@@ -1523,6 +1427,84 @@ function Main() {
   );
 }
 const s = StyleSheet.create({
+  // Text and banner styles (colours from C; brand blue/green via tint()).
+  demoBanner: { padding: 8, backgroundColor: C.demoBg },
+  footnote: {
+    color: C.muted,
+    fontSize: 11,
+    textAlign: "center",
+    marginTop: 16,
+    lineHeight: 18,
+  },
+  caption: { fontSize: 11 },
+  centerText: { textAlign: "center" },
+  mutedText: { color: C.muted },
+  alertText: { color: C.alert },
+  backGlyph: { fontSize: 27 },
+  topbarTitle: { fontSize: 19, flex: 1 },
+  cartGlyph: { fontSize: 19 },
+  headerTitle: { color: C.white, fontSize: 17 },
+  headerSub: { fontSize: 11, color: C.lavender, marginTop: 5 },
+  profileGlyph: { fontSize: 18 },
+  searchGlyph: { fontSize: 22 },
+  bannerTitle: { fontSize: 33, color: C.promoYellow, lineHeight: 38 },
+  bannerSub: { fontSize: 17, color: C.white, marginTop: 9 },
+  bannerCta: { fontSize: 10, color: C.promoGold },
+  tileTitle: { fontSize: 13 },
+  tileSub: { fontSize: 11, marginTop: 5 },
+  sectionTitle: { fontSize: 18 },
+  categoryIcon: { fontSize: 44 },
+  categoryLabel: {
+    fontSize: 11,
+    textAlign: "center",
+    lineHeight: 17,
+    marginTop: 8,
+  },
+  promoTitle: { fontSize: 20 },
+  promoSub: { fontSize: 12, marginTop: 8 },
+  offerTitle: { fontSize: 21, color: C.white },
+  offerHighlight: { fontSize: 29, color: C.offerYellow },
+  categoryIconLarge: { fontSize: 58 },
+  categoryLabelLarge: {
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 19,
+    marginTop: 10,
+  },
+  productTitle: { fontSize: 22, lineHeight: 29 },
+  productPrice: { fontSize: 25 },
+  productMrp: {
+    fontSize: 12,
+    color: C.muted,
+    textDecorationLine: "line-through",
+    marginTop: 5,
+  },
+  productDescription: { lineHeight: 23, marginVertical: 14, color: C.muted },
+  hintText: { color: C.muted, fontSize: 10, marginTop: 5 },
+  addressText: { fontSize: 12, lineHeight: 22, marginTop: 12 },
+  addressWarning: { color: C.alert, fontSize: 11, marginTop: 10 },
+  minOrderText: { color: C.caution, marginBottom: 15 },
+  checkoutNote: {
+    textAlign: "center",
+    fontSize: 10,
+    color: C.muted,
+    marginTop: 12,
+  },
+  profileName: { fontSize: 23 },
+  menuHeading: { color: C.muted, margin: 14 },
+  menuHeadingSpaced: { color: C.muted, margin: 14, marginTop: 25 },
+  versionText: {
+    textAlign: "center",
+    color: C.muted,
+    fontSize: 11,
+    marginTop: 30,
+  },
+  cartBarText: { color: C.white, fontSize: 12 },
+  tabIcon: { fontSize: 25 },
+  tabLabel: { fontSize: 10, marginTop: 5 },
+  tabIdle: { color: C.tabIdle },
+  chipActive: { backgroundColor: C.chipActiveBg },
+  infoCard: { backgroundColor: C.infoBg },
   safe: { flex: 1, backgroundColor: "#fff" },
   frame: {
     flex: 1,
