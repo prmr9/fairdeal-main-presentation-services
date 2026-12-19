@@ -7,7 +7,7 @@ The admin console runs on FairDeal's AWS hosts, at the same address as the API. 
 | Admin console | https://65.1.184.156 | https://15.252.226.8 | https://3.7.203.63 |
 | What is running | `/release.json` | `/release.json` | `/release.json` |
 | Branch | `develop` | `main` | `main` |
-| Released by | Every green push to `develop`, or the FairDeal console | The FairDeal console only | The FairDeal console only: promotion from Staging, with a two-person quorum |
+| Released by | Every green push to `develop`, or the FairDeal console | The FairDeal console only | The FairDeal console only: promotion from Staging, approved by the FairDeal team admin |
 
 There is no domain. The addresses are Elastic IPs, and the HTTPS certificates are issued for the IP itself and renewed automatically.
 

@@ -62,7 +62,7 @@ flowchart LR
   M[Push to main] --> G{security-gate} -- pass --> P2[publish-admin]
   G -- fail --> X[Stop]
   P2 -.-> CON[FairDeal console] -- signed approval --> ST[(Staging)]
-  CON -- quorum + signed approval --> PROD[(Production)]
+  CON -- team admin approval, signed --> PROD[(Production)]
   MAN[Manual] --> RB[release-bundles] --> ART[Checked bundles as artifacts, not deployed]
 ```
 
