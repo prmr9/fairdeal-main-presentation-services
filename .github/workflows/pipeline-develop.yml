@@ -1,0 +1,88 @@
+# The develop-branch pipeline: Development is deployed automatically from `develop`.
+#
+#   ci | sast | secrets | dependencies | workflows
+#                  \______ develop-gate ______/
+#                              |
+#                   publish (admin bundle git-<sha>, OIDC publish role)
+#                              |
+#                   deploy-development (OIDC Development deploy role, no approval needed)
+#
+# Staging and Production are never deployed from here: they are dispatched by the FairDeal console
+# from main, with a console-signed approval the hosts verify (deploy-aws.yml).
+name: Develop pipeline
+on:
+  push:
+    branches: [develop]
+permissions: {}
+concurrency:
+  group: develop-pipeline
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  sast:
+    uses: ./.github/workflows/security-sast.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  secrets:
+    uses: ./.github/workflows/secret-scanning.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  dependencies:
+    uses: ./.github/workflows/dependency-security.yml
+    permissions:
+      contents: read
+    with:
+      base: ${{ github.event.before }}
+  workflows:
+    uses: ./.github/workflows/workflow-security.yml
+    permissions:
+      contents: read
+  develop-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [ci, sast, secrets, dependencies, workflows]
+    permissions: {}
+    steps:
+      - name: Every check must have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          lines = ["### Develop gate", "", "| Check | Result |", "|---|---|"]
+          bad = [name for name, job in needs.items() if job["result"] != "success"]
+          lines += ["| %s | %s |" % (name, job["result"]) for name, job in needs.items()]
+          lines += ["", "**BLOCKED**: " + ", ".join(bad) if bad else "**PASSED**: deploying to Development."]
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          sys.exit(1 if bad else 0)
+          EOF
+  publish:
+    needs: [develop-gate]
+    uses: ./.github/workflows/publish-admin.yml
+    permissions:
+      contents: read
+      id-token: write
+  deploy-development:
+    needs: [publish]
+    uses: ./.github/workflows/deploy-aws.yml
+    concurrency:
+      group: deploy-admin-development
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    with:
+      environment: development
+      deploy_id: dev-${{ github.run_id }}-${{ github.run_attempt }}
+      image_digest: ${{ needs.publish.outputs.digest }}

@@ -1,8 +1,11 @@
 # The main-branch pipeline: every check runs once per commit on main, one security gate
-# aggregates them, and only a green commit produces Development release bundles.
+# aggregates them, and only a green commit is published for release.
 #   ci | code-quality | sast | secrets | dependencies | workflows | sbom -> security-gate
-#                                                                          -> release-bundles (Development)
-# Staging and Production bundles are built manually from release-bundles.yml.
+#                                                                          -> publish-admin (bundle git-<sha>)
+#                                                                          -> release-bundles (Development artifacts)
+# Nothing deploys from here. Staging and Production are dispatched by the FairDeal console
+# (deploy-staging.yml / deploy-production.yml) with a console-signed approval the hosts verify;
+# deploy-aws.yml re-checks this pipeline's security-gate for the commit it deploys.
 name: Main pipeline
 on:
   push:
@@ -78,3 +81,9 @@ jobs:
       contents: read
     with:
       environment: Development
+  publish-admin:
+    needs: [security-gate]
+    uses: ./.github/workflows/publish-admin.yml
+    permissions:
+      contents: read
+      id-token: write

@@ -1,0 +1,135 @@
+# Reusable: deploy (or roll back, or read the status of) this repository's component on ONE FairDeal
+# AWS host. Used by deploy-development.yml, deploy-staging.yml, deploy-production.yml and the
+# Develop pipeline. The component, SSM document, endpoint and roles all come from ci/aws.json.
+#
+# WHO DECIDES. The FairDeal console is the control plane for Staging and Production: it dispatches
+# deploy-staging.yml / deploy-production.yml with a short-lived, single-use approval that it signs
+# (Ed25519) only after its own gate passed (release authorisation, promotion quorum). The HOST
+# verifies that signature and every binding (environment, component, action, commit, artefact,
+# deploy_id, expiry, replay) before touching anything. A hand-run dispatch, a branch push or a
+# stolen deploy role therefore cannot ship to Staging or Production: the host refuses it, records
+# the refusal in CloudWatch (/fairdeal/<env>/deploy) and alerts the on-call topic.
+#
+# AWS ACCESS. GitHub OIDC only. The deploy role for an environment trusts only a job that declares
+# the matching GitHub Environment, and may run only the FairDeal deploy document on that
+# environment's host. No AWS keys are stored in GitHub.
+name: Deploy (AWS host)
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: development | staging | production
+        type: string
+        required: true
+      deploy_id:
+        type: string
+        required: true
+      image_digest:
+        description: Artefact digest the console verified on the rung below (promotion); empty for a fresh deploy
+        type: string
+        default: ""
+      approval:
+        description: FairDeal console approval (required by the Staging and Production hosts)
+        type: string
+        default: ""
+      action:
+        type: string
+        default: deploy
+    outputs:
+      status:
+        value: ${{ jobs.deploy.outputs.status }}
+      url:
+        value: ${{ jobs.deploy.outputs.url }}
+permissions: {}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment == 'production' && 'Production' || (inputs.environment == 'staging' && 'Staging' || 'Development') }}
+      url: ${{ steps.run.outputs.url }}
+    permissions:
+      contents: read
+      actions: read # look up the Main pipeline security gate for the commit
+      id-token: write # OIDC token for this environment's deploy role only
+    outputs:
+      status: ${{ steps.run.outputs.status }}
+      url: ${{ steps.run.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      - name: Check the request
+        id: req
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOY_ID: ${{ inputs.deploy_id }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          APPROVAL: ${{ inputs.approval }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os, re, sys
+          env, did, digest, approval, action = (os.environ[k] for k in ("ENVIRONMENT", "DEPLOY_ID", "IMAGE_DIGEST", "APPROVAL", "ACTION"))
+          cfg = json.load(open("ci/aws.json"))
+          def fail(msg):
+              print(f"::error::{msg}"); sys.exit(1)
+          if env not in cfg["endpoints"]: fail(f"unknown environment {env!r}")
+          if not re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", did): fail("deploy_id must match ^[A-Za-z0-9._:-]{1,64}$")
+          if digest and not re.fullmatch(r"sha256:[a-f0-9]{64}", digest): fail("image_digest must be sha256:<64 hex>")
+          if action not in ("deploy", "rollback", "status"): fail(f"unknown action {action!r}")
+          commit = os.environ["GITHUB_SHA"]
+          if approval:
+              if not re.fullmatch(r"[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", approval) or len(approval) > 1000:
+                  fail("the approval is malformed")
+              seg = approval.split(".")[0]
+              commit = str(json.loads(base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4))).get("git_sha", ""))
+              if not re.fullmatch(r"[a-f0-9]{40}", commit): fail("the approval names no valid commit")
+          elif env in cfg["approval_required"] and action != "status":
+              # Not refused here: the request still goes to the host so that the refusal is enforced,
+              # recorded and alerted where the deployment would have happened.
+              print(f"::warning title=No console approval::{env} requires a FairDeal console approval; the host will refuse this request.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"commit={commit}\n")
+          EOF
+      - name: Security gate passed for this commit (Staging and Production)
+        if: inputs.environment != 'development' && inputs.action == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ steps.req.outputs.commit }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api "repos/$REPO/actions/workflows/pipeline-main.yml/runs?head_sha=$COMMIT&status=completed&per_page=1" --jq '.workflow_runs[0].id // empty')"
+          [ -n "$run_id" ] || { echo "::error::No completed Main pipeline run for $COMMIT: only commits validated on main reach Staging or Production"; exit 1; }
+          result="$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" --jq '[.jobs[] | select(.name == "security-gate") | .conclusion][0] // "missing"')"
+          echo "Main pipeline run $run_id security-gate: $result"
+          [ "$result" = "success" ] || { echo "::error::security-gate did not pass for $COMMIT"; exit 1; }
+      - name: Delivery target (ci/aws.json)
+        id: target
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          c = json.load(open("ci/aws.json"))
+          print(f"region={c['region']}\naccount={c['account_id']}\nrole={c['roles'][os.environ['ENVIRONMENT']]}")
+          EOF
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ steps.target.outputs.role }}
+          role-session-name: fairdeal-${{ inputs.environment }}-${{ github.run_id }}
+          aws-region: ${{ steps.target.outputs.region }}
+          allowed-account-ids: ${{ steps.target.outputs.account }}
+      - name: Run on the host (SSM; health probe and automatic rollback on the host)
+        id: run
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOY_ID: ${{ inputs.deploy_id }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          APPROVAL: ${{ inputs.approval }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          python3 ci/fairdeal_deploy.py --environment "$ENVIRONMENT" --deploy-id "$DEPLOY_ID" \
+            --image-digest "$IMAGE_DIGEST" --approval "$APPROVAL" --action "$ACTION"
