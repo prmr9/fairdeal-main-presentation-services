@@ -55,7 +55,3 @@ security-reports/
 sbom/
 coverage/
 admin/coverage/
-
-# Playwright e2e output (KIRA-52)
-test-results/
-playwright-report/
