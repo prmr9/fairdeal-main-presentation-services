@@ -11,6 +11,13 @@ import {
   type ViewStyle,
 } from "react-native";
 import { money, type Row } from "./api";
+import {
+  addQuantity,
+  canIncrease,
+  decreaseQuantity,
+  increaseQuantity,
+  type QuantityLimits,
+} from "./cartQuantity";
 export const C = {
   blue: "#285BA4",
   green: "#32934A",
@@ -19,6 +26,28 @@ export const C = {
   line: "#e9ebf0",
   bg: "#f5f6fa",
   purple: "#4b168a",
+  noticeInk: "#246d42",
+  errorInk: "#a93c45",
+  danger: "#b43d4a",
+  alert: "#bd454f",
+  caution: "#ac5b20",
+  white: "#ffffff",
+  lavender: "#e0d4ef",
+  promoYellow: "#ffd949",
+  promoGold: "#ffe45d",
+  offerYellow: "#ffde24",
+  demoBg: "#fff0da",
+  tabIdle: "#84969f",
+  placeholder: "#8a8690",
+  chipActiveBg: "#edf3fc",
+  infoBg: "#eef4fd",
+};
+// C.blue and C.green can be re-themed from /config at runtime, so brand text
+// colours are read at render time instead of being frozen in a StyleSheet.
+export const tint = {
+  blue: () => ({ color: C.blue }),
+  green: () => ({ color: C.green }),
+  blueBorder: () => ({ borderColor: C.blue }),
 };
 export function T({ children, style, bold = false, ...props }: any) {
   return (
@@ -65,7 +94,7 @@ export function Button({
         style,
       ]}
     >
-      <T bold style={{ color: outline ? C.blue : "white", fontSize: 14 }}>
+      <T bold style={[u.buttonText, outline ? tint.blue() : u.onBrand]}>
         {title}
       </T>
     </Pressable>
@@ -74,9 +103,7 @@ export function Button({
 export function Input({ label, value, onChangeText, ...props }: any) {
   return (
     <View style={{ marginBottom: 16 }}>
-      {label && (
-        <T style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>{label}</T>
-      )}
+      {label && <T style={u.inputLabel}>{label}</T>}
       <TextInput
         accessibilityLabel={label || props.placeholder}
         placeholderTextColor="#a0a6b0"
@@ -91,13 +118,11 @@ export function Input({ label, value, onChangeText, ...props }: any) {
 export function Empty({ icon = "📦", title, body, action }: any) {
   return (
     <View style={{ padding: 34, alignItems: "center", gap: 14 }}>
-      <T style={{ fontSize: 52 }}>{icon}</T>
-      <T bold style={{ fontSize: 20, textAlign: "center" }}>
+      <T style={u.emptyIcon}>{icon}</T>
+      <T bold style={u.emptyTitle}>
         {title}
       </T>
-      <T style={{ textAlign: "center", lineHeight: 22, color: C.muted }}>
-        {body}
-      </T>
+      <T style={u.emptyBody}>{body}</T>
       {action}
     </View>
   );
@@ -137,27 +162,12 @@ export function Art({ p, large = false }: { p: Row; large?: boolean }) {
         <T
           bold
           numberOfLines={2}
-          style={{
-            color: "white",
-            fontSize: large ? 20 : 12,
-            textAlign: "center",
-            paddingHorizontal: 5,
-          }}
+          style={[u.packBrand, large && u.packBrandLarge]}
         >
           {p.brand || p.name}
         </T>
-        <T style={{ fontSize: large ? 57 : 31, textAlign: "center" }}>
-          {p.icon || "📦"}
-        </T>
-        <T
-          style={{
-            color: "white",
-            fontSize: large ? 11 : 7,
-            textAlign: "center",
-          }}
-        >
-          DEMO PACK
-        </T>
+        <T style={[u.packIcon, large && u.packIconLarge]}>{p.icon || "📦"}</T>
+        <T style={[u.packCaption, large && u.packCaptionLarge]}>DEMO PACK</T>
         <View style={u.packBottom} />
       </View>
     </View>
@@ -165,22 +175,28 @@ export function Art({ p, large = false }: { p: Row; large?: boolean }) {
 }
 export function Quantity({
   count,
+  limits,
   onChange,
   disabled = false,
 }: {
   count: number;
+  limits: QuantityLimits;
   onChange: (n: number) => void;
+  /** Busy: a request is in flight. */
   disabled?: boolean;
 }) {
+  const plusDisabled = disabled || !canIncrease(count, limits);
   return (
     <View style={u.quantity}>
       {count > 0 ? (
         <>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Decrease quantity"
+            accessibilityState={{ disabled }}
             disabled={disabled}
-            onPress={() => onChange(count - 1)}
-            style={u.qtyButton}
+            onPress={() => onChange(decreaseQuantity(count, limits))}
+            style={[u.qtyButton, disabled && u.qtyDisabled]}
           >
             <T bold style={u.green}>
               −
@@ -190,10 +206,15 @@ export function Quantity({
             {count}
           </T>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Increase quantity"
-            disabled={disabled}
-            onPress={() => onChange(count + 1)}
-            style={u.qtyButton}
+            accessibilityHint={
+              plusDisabled && !disabled ? "No more available" : undefined
+            }
+            accessibilityState={{ disabled: plusDisabled }}
+            disabled={plusDisabled}
+            onPress={() => onChange(increaseQuantity(count, limits))}
+            style={[u.qtyButton, plusDisabled && u.qtyDisabled]}
           >
             <T bold style={u.green}>
               +
@@ -202,10 +223,15 @@ export function Quantity({
         </>
       ) : (
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Add to cart"
-          disabled={disabled}
-          onPress={() => onChange(1)}
-          style={{ paddingVertical: 7, width: "100%", alignItems: "center" }}
+          accessibilityState={{ disabled: plusDisabled }}
+          disabled={plusDisabled}
+          onPress={() => onChange(addQuantity(limits))}
+          style={[
+            { paddingVertical: 7, width: "100%", alignItems: "center" },
+            plusDisabled && u.qtyDisabled,
+          ]}
         >
           <T bold style={u.green}>
             ADD
@@ -215,52 +241,46 @@ export function Quantity({
     </View>
   );
 }
-export function ProductCard({ p, count, onChange, onOpen, disabled }: any) {
+export function ProductCard({
+  p,
+  count,
+  limits,
+  onChange,
+  onOpen,
+  disabled,
+}: any) {
   return (
     <View style={u.product}>
       <Pressable onPress={onOpen} accessibilityLabel={"View " + p.name}>
         <View style={u.productImage}>
           <Art p={p} />
           <View style={u.discount}>
-            <T bold style={{ fontSize: 9, color: "white" }}>
+            <T bold style={u.discountText}>
               {Math.round((1 - p.price / p.mrp) * 100)}% OFF
             </T>
           </View>
         </View>
         <View style={u.unit}>
-          <T numberOfLines={1} style={{ color: C.blue, fontSize: 9 }}>
+          <T numberOfLines={1} style={[u.unitText, tint.blue()]}>
             {p.unit}
           </T>
         </View>
-        <T
-          numberOfLines={2}
-          style={{ fontSize: 12, lineHeight: 17, height: 36, marginTop: 6 }}
-        >
+        <T numberOfLines={2} style={u.productName}>
           {p.name}
         </T>
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 5,
-            alignItems: "center",
-            marginVertical: 7,
-          }}
-        >
-          <T bold style={{ fontSize: 12 }}>
+        <View style={u.priceRow}>
+          <T bold style={u.price}>
             {money(p.price)}
           </T>
-          <T
-            style={{
-              textDecorationLine: "line-through",
-              fontSize: 9,
-              color: C.muted,
-            }}
-          >
-            {money(p.mrp)}
-          </T>
+          <T style={u.mrp}>{money(p.mrp)}</T>
         </View>
       </Pressable>
-      <Quantity count={count} disabled={disabled} onChange={onChange} />
+      <Quantity
+        count={count}
+        limits={limits || p}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </View>
   );
 }
@@ -268,6 +288,34 @@ export function Busy() {
   return <ActivityIndicator color={C.blue} style={{ margin: 30 }} />;
 }
 export const u = StyleSheet.create({
+  buttonText: { fontSize: 14 },
+  onBrand: { color: C.white },
+  inputLabel: { fontSize: 12, color: C.muted, marginBottom: 8 },
+  emptyIcon: { fontSize: 52 },
+  emptyTitle: { fontSize: 20, textAlign: "center" },
+  emptyBody: { textAlign: "center", lineHeight: 22, color: C.muted },
+  packBrand: {
+    color: C.white,
+    fontSize: 12,
+    textAlign: "center",
+    paddingHorizontal: 5,
+  },
+  packBrandLarge: { fontSize: 20 },
+  packIcon: { fontSize: 31, textAlign: "center" },
+  packIconLarge: { fontSize: 57 },
+  packCaption: { color: C.white, fontSize: 7, textAlign: "center" },
+  packCaptionLarge: { fontSize: 11 },
+  discountText: { fontSize: 9, color: C.white },
+  unitText: { fontSize: 9 },
+  productName: { fontSize: 12, lineHeight: 17, height: 36, marginTop: 6 },
+  priceRow: {
+    flexDirection: "row",
+    gap: 5,
+    alignItems: "center",
+    marginVertical: 7,
+  },
+  price: { fontSize: 12 },
+  mrp: { textDecorationLine: "line-through", fontSize: 9, color: C.muted },
   button: {
     minHeight: 46,
     borderRadius: 9,
@@ -308,6 +356,7 @@ export const u = StyleSheet.create({
     backgroundColor: "#fff",
   },
   qtyButton: { paddingVertical: 5, paddingHorizontal: 13 },
+  qtyDisabled: { opacity: 0.4 },
   green: { color: C.green, fontSize: 13 },
   product: { width: 148, marginRight: 12, paddingBottom: 10 },
   productImage: {
