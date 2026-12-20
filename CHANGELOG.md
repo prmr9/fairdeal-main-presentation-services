@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- KIRA-52: Admin console: make list search match what is on screen, and show "No matches" and "Couldn't load" instead of "No orders yet" (DevAgent)
 - KIRA-51: Customer app: every cart line has Remove, shows why it is unavailable, and − at the minimum removes the line; a message above Place order names what blocks checkout. Quantity rules live in `mobile/src/cartQuantity.ts` with unit tests run by root `npm test` (DevAgent)
 - KIRA-27: Console foundation: design tokens, focus and motion rules, shared skeleton and status styles, with no visual change (DevAgent)
 - KIRA-24: Add a 7 days / Monthly / Yearly range switch to the Overview "Order value" chart — one chart, three client-side views over a single dashboard payload (DevAgent)
