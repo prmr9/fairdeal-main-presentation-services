@@ -578,6 +578,29 @@ header {
   border-radius: var(--radius-md);
   padding: 22px;
 }
+/* KIRA-88: each stat tile is a <button> that opens its matching page. Undo the
+   global button centring so the tile keeps its card layout; hover/pressed are
+   a quiet border/fill change and keyboard focus uses the global ring. */
+button.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font-weight: inherit;
+  transition:
+    border-color var(--motion-duration) var(--motion-ease),
+    background var(--motion-duration) var(--motion-ease);
+}
+button.stat:hover {
+  border-color: var(--focus-border);
+}
+button.stat:active {
+  background: var(--surface-2);
+}
 .stat-top {
   display: flex;
   align-items: center;
@@ -724,6 +747,27 @@ header {
 }
 .checklist button small {
   font-size: var(--text-2xs);
+}
+/* KIRA-88: a Store pulse row with something waiting stands out a little - a
+   warm wash and border from the existing amber status pair. */
+.checklist > button.attention {
+  background: var(--amber-bg);
+  border-color: var(--amber-fg);
+}
+.checklist > button.attention small {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* KIRA-88: an Order value range with no orders shows one short line in place
+   of the bars, kept at the chart's height so the panel does not jump. */
+.empty.sales-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 223px;
+  margin: 0;
+  padding: var(--space-6);
+  font-size: var(--text-base);
 }
 .table-wrap {
   overflow-x: auto;

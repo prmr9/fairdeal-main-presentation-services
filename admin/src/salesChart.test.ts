@@ -9,7 +9,13 @@ import assert from "node:assert/strict";
 // 7 days, so importing it throws and none of the behaviour below can hold.
 // After the fix lands the module exists and every assertion — all taken
 // verbatim from the approved acceptance criteria — passes.
-import { seriesForRange, formatBucketLabel, barHeight } from "./salesChart.ts";
+import {
+  seriesForRange,
+  formatBucketLabel,
+  barHeight,
+  emptyRangeMessage,
+  type Bucket,
+} from "./salesChart.ts";
 
 test("seriesForRange returns the daily series for the default '7d' range", () => {
   const data = {
@@ -49,4 +55,51 @@ test("barHeight uses the shared formula and never divides by zero", () => {
   assert.equal(barHeight(150, 150), 150);
   // A bar at half the series max is half height.
   assert.equal(barHeight(75, 150), 75);
+});
+
+// KIRA-88: a range with no orders shows a short message instead of empty bars.
+const zeros = (n: number): Bucket[] =>
+  Array.from({ length: n }, (_, i) => ({ key: String(i), total: 0 }));
+
+test("emptyRangeMessage: 7 zero daily buckets read 'No orders in the last 7 days'", () => {
+  assert.equal(emptyRangeMessage(zeros(7), "7d"), "No orders in the last 7 days");
+});
+
+test("emptyRangeMessage: 12 zero monthly buckets read 'No orders in the last 12 months'", () => {
+  assert.equal(
+    emptyRangeMessage(zeros(12), "monthly"),
+    "No orders in the last 12 months",
+  );
+});
+
+test("emptyRangeMessage: 5 zero yearly buckets read 'No orders in the last 5 years'", () => {
+  assert.equal(
+    emptyRangeMessage(zeros(5), "yearly"),
+    "No orders in the last 5 years",
+  );
+});
+
+test("emptyRangeMessage: a single zero bucket uses the singular unit", () => {
+  assert.equal(emptyRangeMessage(zeros(1), "7d"), "No orders in the last 1 day");
+});
+
+test("emptyRangeMessage: one non-zero bucket returns null so the bars render", () => {
+  const series = zeros(7);
+  series[3] = { key: "3", total: 100 };
+  assert.equal(emptyRangeMessage(series, "7d"), null);
+});
+
+test("emptyRangeMessage: no buckets at all returns null (missing data is not 'No orders')", () => {
+  assert.equal(emptyRangeMessage([], "7d"), null);
+});
+
+test("emptyRangeMessage reads seriesForRange output for an all-zero week", () => {
+  const dailySales = Array.from({ length: 7 }, (_, i) => ({
+    day: "2026-09-1" + i,
+    total: 0,
+  }));
+  assert.equal(
+    emptyRangeMessage(seriesForRange({ dailySales }, "7d"), "7d"),
+    "No orders in the last 7 days",
+  );
 });

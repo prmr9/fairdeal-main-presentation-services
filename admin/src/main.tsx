@@ -70,8 +70,10 @@ import {
   formatBucketLabel,
   barHeight,
   maxTotal,
+  emptyRangeMessage,
   type RangeKey,
 } from "./salesChart";
+import { storePulse } from "./overview";
 import AccountMenu from "./AccountMenu";
 import { demoLabel } from "./environment";
 import {
@@ -663,6 +665,8 @@ function App() {
     shown: isList ? rows.length : 1,
   });
   const count = countText(rows.length, allRows.length, noun, search);
+  // KIRA-88: Overview Store pulse wording (what needs attention first).
+  const pulse = storePulse(page === "dashboard" ? data : null);
   function table(items: Row[], kind = page) {
     const columns = columnsFor(kind);
     const lookups = { customers, categories };
@@ -1467,29 +1471,44 @@ function App() {
                     money(data.revenue),
                     "Excludes cancelled orders",
                     Wallet,
+                    "orders",
                   ],
                   [
                     "Total orders",
                     data.orders,
                     "Across all customers",
                     ShoppingBag,
+                    "orders",
                   ],
-                  ["Customers", data.customers, "Registered stores", Users],
+                  [
+                    "Customers",
+                    data.customers,
+                    "Registered stores",
+                    Users,
+                    "customers",
+                  ],
                   [
                     "Low stock",
                     data.lowStock,
                     "Products below 20 units",
                     Package,
+                    "products",
                   ],
-                ].map(([title, value, desc, Icon]: any) => (
-                  <div className="stat" key={title}>
-                    <div className="stat-top">
+                ].map(([title, value, desc, Icon, target]: any) => (
+                  // KIRA-88: each card opens its matching page.
+                  <button
+                    type="button"
+                    className="stat"
+                    key={title}
+                    onClick={() => change(target)}
+                  >
+                    <span className="stat-top">
                       {title}
                       <Icon size={18} />
-                    </div>
+                    </span>
                     <strong>{value}</strong>
                     <small>{desc}</small>
-                  </div>
+                  </button>
                 ))}
               </div>
               <div className="charts">
@@ -1519,43 +1538,59 @@ function App() {
                   <p className="muted sales-subtitle">
                     Total value of orders (excludes cancelled orders).
                   </p>
-                  <div className="bars">
-                    {seriesForRange(data, range).map((v, _i, series) => (
-                      <div key={v.key}>
-                        <span>{money(v.total)}</span>
-                        <div
-                          className="bar"
-                          style={{
-                            height: barHeight(v.total, maxTotal(series)),
-                          }}
-                        />
-                        <small>{formatBucketLabel(v.key, range)}</small>
+                  {(() => {
+                    const series = seriesForRange(data, range);
+                    // KIRA-88: an all-zero range says so instead of drawing
+                    // empty bars that look like data.
+                    const emptyText = emptyRangeMessage(series, range);
+                    return emptyText ? (
+                      <p className="empty sales-empty">{emptyText}</p>
+                    ) : (
+                      <div className="bars">
+                        {series.map((v) => (
+                          <div key={v.key}>
+                            <span>{money(v.total)}</span>
+                            <div
+                              className="bar"
+                              style={{
+                                height: barHeight(v.total, maxTotal(series)),
+                              }}
+                            />
+                            <small>{formatBucketLabel(v.key, range)}</small>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })()}
                 </section>
                 <section className="panel checklist">
                   <div className="panel-title">
                     <h3>Store pulse</h3>
                     <span className="badge green">Live data</span>
                   </div>
-                  <h2>Ready for the next order.</h2>
+                  <h2>{pulse.heading}</h2>
                   <p className="muted">
                     A little attention keeps your business moving.
                   </p>
-                  <button onClick={() => change("products")}>
+                  <button
+                    onClick={() => change("products")}
+                    className={pulse.stockWaiting ? "attention" : undefined}
+                  >
                     <Package size={18} />
                     <span>
                       Review your inventory
-                      <small>{data.lowStock} products need restocking</small>
+                      <small>{pulse.stockText}</small>
                     </span>
                     <ChevronRight size={18} />
                   </button>
-                  <button onClick={() => change("tickets")}>
+                  <button
+                    onClick={() => change("tickets")}
+                    className={pulse.ticketsWaiting ? "attention" : undefined}
+                  >
                     <MessageSquare size={18} />
                     <span>
                       Help your customers
-                      <small>{data.openTickets} open conversations</small>
+                      <small>{pulse.ticketsText}</small>
                     </span>
                     <ChevronRight size={18} />
                   </button>
