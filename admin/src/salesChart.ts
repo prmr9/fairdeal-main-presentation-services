@@ -6,6 +6,8 @@
 // through the same `node --import tsx --test src/*.test.ts` harness as
 // notifications.ts / settings.ts. main.tsx keeps only JSX + the `range` state.
 
+import { countLabel } from "./overview.ts";
+
 export type RangeKey = "7d" | "monthly" | "yearly";
 
 // Single source of truth for the segmented control's order and labels, and which
@@ -73,4 +75,28 @@ export function barHeight(total: number, max: number): number {
 // Tallest total in a series, used as the scaling denominator for barHeight.
 export function maxTotal(series: Bucket[]): number {
   return series.reduce((m, b) => Math.max(m, b.total), 0);
+}
+
+// The unit one bucket covers for each range. Typed on RangeKey so adding a range
+// without a unit fails typecheck instead of printing "last 7 undefineds".
+const BUCKET_UNIT: Record<RangeKey, string> = {
+  "7d": "day",
+  monthly: "month",
+  yearly: "year",
+};
+
+// KIRA-88: the message the chart shows instead of bars when the selected range
+// had no orders, e.g. "No orders in the last 7 days". The length comes from the
+// number of buckets the server sent, so the 12-month and 5-year windows are not
+// hardcoded. Returns null when there is something to draw (any bucket above 0)
+// and also when the series is empty: missing data is not reported as "No
+// orders", so an older server keeps today's behaviour.
+export function emptyRangeMessage(
+  series: Bucket[],
+  rangeKey: RangeKey,
+): string | null {
+  if (series.length === 0 || maxTotal(series) > 0) return null;
+  const unit = BUCKET_UNIT[rangeKey];
+  if (!unit) return null;
+  return "No orders in the last " + countLabel(series.length, unit);
 }

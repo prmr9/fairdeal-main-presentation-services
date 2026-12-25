@@ -438,7 +438,7 @@ describe("style.css keyboard reachability", () => {
     hasMarkup(markup, /<nav>[\s\S]*?<button/, "sidebar nav renders <button>");
     hasMarkup(
       markup,
-      /Store pulse[\s\S]{0,400}?<button onClick=/,
+      /Store pulse[\s\S]{0,400}?<button\s+onClick=/,
       "Store pulse rows are <button>",
     );
     hasMarkup(
@@ -465,17 +465,55 @@ describe("style.css keyboard reachability", () => {
     assert.ok(css.includes(".account-menu__catcher:focus-visible {"));
   });
 
-  it("leaves .stat a non-interactive tile, covered the moment it becomes focusable", () => {
-    // Documented gap: .stat is a presentational <div> in main.tsx, so it is not
-    // tab-reachable and KIRA-27 makes no TSX change. The global rule needs no
-    // per-component opt-in, so the ring appears as soon as a later story makes
-    // the tile a button or a link.
+  it("renders each .stat tile as a native button that gets the global ring", () => {
+    // KIRA-27 left .stat a presentational <div>; KIRA-88 makes each tile a
+    // <button> that opens its matching page. The global :focus-visible rule
+    // needs no per-component opt-in, so the tile gets the ring without a
+    // .stat:focus-visible override (which would be a second, drifting ring).
     hasMarkup(
       markup,
-      /<div className="stat" key=\{title\}>/,
-      ".stat is a <div>",
+      /<button\s+type="button"\s+className="stat"\s+key=\{title\}\s+onClick=\{\(\) => change\(target\)\}/,
+      ".stat is a <button> that calls change(target)",
     );
+    assert.equal(/<div className="stat"/.test(markup), false);
     assert.equal(css.includes(".stat:focus-visible"), false);
+  });
+
+  it("maps each Overview card to its page (KIRA-88)", () => {
+    for (const [title, target] of [
+      ["Order value", "orders"],
+      ["Total orders", "orders"],
+      ["Customers", "customers"],
+      ["Low stock", "products"],
+    ]) {
+      hasMarkup(
+        markup,
+        new RegExp(`"${title}",[^\\]]*?"${target}",\\s*\\]`),
+        `${title} card opens ${target}`,
+      );
+    }
+  });
+
+  it("highlights each Store pulse row only from its own flag (KIRA-88)", () => {
+    hasMarkup(
+      markup,
+      /change\("products"\)\}\s+className=\{pulse\.stockWaiting \? "attention" : undefined\}/,
+      "inventory row uses stockWaiting",
+    );
+    hasMarkup(
+      markup,
+      /change\("tickets"\)\}\s+className=\{pulse\.ticketsWaiting \? "attention" : undefined\}/,
+      "conversations row uses ticketsWaiting",
+    );
+    assert.ok(css.includes(".checklist > button.attention {"));
+  });
+
+  it("shows the empty-range message in a <p className=\"empty\"> instead of the bars (KIRA-88)", () => {
+    hasMarkup(
+      markup,
+      /const emptyText = emptyRangeMessage\(series, range\);\s+return emptyText \? \(\s+<p className="empty sales-empty">\{emptyText\}<\/p>\s+\) : \(\s+<div className="bars">/,
+      "emptyRangeMessage swaps the bars for <p class=\"empty\">",
+    );
   });
 });
 
